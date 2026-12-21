@@ -12,11 +12,24 @@ import numpy as np
 from pyriemann.classification import MDM
 from pyriemann.tangentspace import TangentSpace
 from pyriemann.transfer import TLCenter, TLClassifier, TLRotate, TLScale, encode_domains
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from threadpoolctl import threadpool_limits
 
+from .normalisation import unit_determinant
+
 MDM_METRIC = {"mean": "logeuclid", "distance": "riemann"}
+
+
+class _UnitDeterminantStep(BaseEstimator, TransformerMixin):
+    """Pipeline step applying :func:`lgctk.normalisation.unit_determinant`; nothing is fitted, labels are ignored."""
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return unit_determinant(X)
 
 
 class RCTMDM:
@@ -31,6 +44,10 @@ class RCTMDM:
       the centroids (this is also tested, see ``tests/test_label_invariance.py``);
     - all target windows are predicted.
 
+    With ``udn=True``, unit-determinant normalisation (:func:`lgctk.normalisation.unit_determinant`) is applied to
+    every re-centred matrix, source and target, between RCT and MDM: RCT -> UDN -> MDM. The step has no fitted state.
+    MDM is fitted on the normalised source windows; its log-Euclidean class means then also have unit determinant.
+
     Do not replace MDM by FgMDM here: FgMDM's FGDA step fits a discriminant analysis that ignores sample weights.
 
     Parameters
@@ -39,11 +56,14 @@ class RCTMDM:
         Passed to MDM.
     blas_threads : int or None, default=None
         If set, BLAS/OpenMP threads are limited to this number during fit and predict.
+    udn : bool, default=False
+        Insert unit-determinant normalisation between RCT and MDM. With ``False`` the pipeline is the v0.1 one.
     """
 
-    def __init__(self, n_jobs=1, blas_threads=None):
+    def __init__(self, n_jobs=1, blas_threads=None, *, udn=False):
         self.n_jobs = n_jobs
         self.blas_threads = blas_threads
+        self.udn = udn
 
     def _estimator(self):
         return MDM(metric=MDM_METRIC, n_jobs=self.n_jobs)
@@ -88,10 +108,11 @@ class RCTMDM:
 
         X_enc, y_enc = encode_domains(X, y_fit, domains)
         self.estimator_ = self._estimator()
-        self.pipeline_ = make_pipeline(
-            TLCenter(target_domain=str(target_domain)),
-            TLClassifier(target_domain=str(target_domain), estimator=self.estimator_, domain_weight=weights),
-        )
+        steps = [TLCenter(target_domain=str(target_domain))]
+        if self.udn:
+            steps.append(_UnitDeterminantStep())
+        steps.append(TLClassifier(target_domain=str(target_domain), estimator=self.estimator_, domain_weight=weights))
+        self.pipeline_ = make_pipeline(*steps)
         if self.blas_threads is None:
             self.pipeline_.fit(X_enc, y_enc)
             return self.pipeline_.predict(X[is_target]).astype(int)
@@ -111,6 +132,10 @@ class TSALR:
     Data access per call: every fitted stage sees the source windows and the target CALIBRATION windows only; the test
     covariances are used only in ``predict``; test labels are never an argument.
 
+    With ``udn=True``, unit-determinant normalisation (:func:`lgctk.normalisation.unit_determinant`) is applied to the
+    source, calibration and test matrices before the tangent space: UDN -> TSA -> LR. UDN transforms each matrix on its
+    own and has no fitted state, so the test matrices still enter no fit.
+
     Reproducibility: ``TLRotate`` fits a one-component PCA without ``random_state`` and scikit-learn may use its
     randomized solver, i.e. the legacy global NumPy RNG. The fit therefore runs with ``np.random.seed(fit_seed)``
     (the previous global state is saved and restored afterwards) and, if ``blas_threads`` is set, fit and predict run
@@ -123,12 +148,15 @@ class TSALR:
     blas_threads : int or None, default=1
     max_iter : int, default=1000
         Passed to ``LogisticRegression``.
+    udn : bool, default=False
+        Apply unit-determinant normalisation before TSA. With ``False`` the pipeline is the v0.1 one.
     """
 
-    def __init__(self, fit_seed=42, blas_threads=1, max_iter=1000):
+    def __init__(self, fit_seed=42, blas_threads=1, max_iter=1000, *, udn=False):
         self.fit_seed = fit_seed
         self.blas_threads = blas_threads
         self.max_iter = max_iter
+        self.udn = udn
 
     def _build_pipeline(self, target_domain, weights):
         self.estimator_ = LogisticRegression(solver="lbfgs", max_iter=self.max_iter)
@@ -191,6 +219,8 @@ class TSALR:
             if set(np.unique(y_source[source_domains == d]).tolist()) != classes:
                 raise ValueError(f"source {d!r} does not have the same class set as the calibration {sorted(classes)}")
 
+        if self.udn:
+            X_source, X_calib, X_test = unit_determinant(X_source), unit_determinant(X_calib), unit_determinant(X_test)
         X_fit = np.concatenate([X_source, X_calib])
         y_fit = np.concatenate([y_source, y_calib])
         d_fit = np.concatenate([source_domains, np.full(len(X_calib), target_domain)])
