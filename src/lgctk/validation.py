@@ -70,6 +70,54 @@ def segment_runs(subject_ids, segment_ids, window_index):
     return runs
 
 
+def _id_kind(v):
+    """Type class of one identifier, used to detect distinct identifiers that become equal as text."""
+    if isinstance(v, (bool, np.bool_)):
+        return "bool"
+    if isinstance(v, (int, np.integer)):
+        return "int"
+    if isinstance(v, (float, np.floating)):
+        return "float"
+    if isinstance(v, (str, np.str_)):
+        return "str"
+    if isinstance(v, (bytes, np.bytes_)):
+        return "bytes"
+    return type(v).__name__
+
+
+def check_identifiers(name, ids, n=None):
+    """Validate a vector of identifiers BEFORE any conversion to text and return it as an array of str.
+
+    The original elements are inspected (a list keeps its mixed types; an array is inspected element by element), so
+    that no conversion can hide a missing value or merge distinct identifiers. Rejects: a shape other than 1-D with
+    ``n`` entries, missing values (None, NaN, pandas NA), non-finite numbers, empty names, and distinct identifiers that
+    become equal as text (e.g. ``1`` and ``"1"``). An input already converted to text cannot be recovered. ``n``
+    (optional) is the required number of entries.
+    """
+    if ids is None:
+        raise MetadataError(f"{name} is required")
+    if isinstance(ids, np.ndarray):
+        if ids.ndim != 1:
+            raise MetadataError(f"{name} must be 1-D, got shape {ids.shape}")
+        values = ids.tolist()
+    else:
+        values = list(ids)
+        if any(isinstance(v, (list, tuple, np.ndarray)) for v in values):
+            raise MetadataError(f"{name} must be 1-D")
+    if n is not None and len(values) != n:
+        raise MetadataError(f"{name} must have {n} entries, got {len(values)}")
+    for v in values:
+        if v is None or type(v).__name__ == "NAType" or \
+                (isinstance(v, (float, np.floating)) and not np.isfinite(v)):
+            raise MetadataError(f"{name} contains a missing or non-finite value ({v!r})")
+        if isinstance(v, (str, np.str_, bytes, np.bytes_)) and len(v) == 0:
+            raise MetadataError(f"{name} contains an empty name")
+    text = [str(v) for v in values]
+    if len(set(text)) != len({(_id_kind(v), v) for v in values}):
+        raise MetadataError(f"{name}: distinct identifiers become equal when converted to text")
+    return np.array(text, dtype=str)
+
+
 def check_domains(subject_ids, domain_ids, segment_ids=None):
     """Validate alignment domains (e.g. subject x session) and return them as an array of str.
 
@@ -78,24 +126,20 @@ def check_domains(subject_ids, domain_ids, segment_ids=None):
     sources. Domains come from acquisition metadata (e.g. the recording session), never from labels. If
     ``segment_ids`` is given, every (subject, segment) must lie inside a single domain: with several sessions, use
     segment identifiers that are unique within the subject (e.g. session and block together).
+
+    The original identifiers are validated before any conversion to text (:func:`check_identifiers`).
     """
-    subject_ids = np.asarray(subject_ids)
-    n = len(subject_ids)
-    raw = _as_1d("domain_ids", domain_ids, n)
-    domains = raw.astype(str)
-    if len(set(raw.tolist())) != len(set(domains.tolist())):
-        raise MetadataError("domain_ids: distinct values become equal when converted to str")
-    if any(d == "" for d in domains.tolist()):
-        raise MetadataError("domain_ids contains empty names")
+    subjects = check_identifiers("subject_ids", subject_ids)
+    n = len(subjects)
+    domains = check_identifiers("domain_ids", domain_ids, n)
+    segments = None if segment_ids is None else check_identifiers("segment_ids", segment_ids, n)
     if any("/" in d for d in set(domains.tolist())):
         raise MetadataError("domain names must not contain '/'")
-    subjects = subject_ids.astype(str)
     owners = {}
     for d, s in zip(domains.tolist(), subjects.tolist()):
         if owners.setdefault(d, s) != s:
             raise MetadataError(f"domain {d!r} belongs to more than one subject ({owners[d]!r}, {s!r})")
-    if segment_ids is not None:
-        segments = _as_1d("segment_ids", segment_ids, n).astype(str)
+    if segments is not None:
         seen = {}
         for s, g, d in zip(subjects.tolist(), segments.tolist(), domains.tolist()):
             if seen.setdefault((s, g), d) != d:

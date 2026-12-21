@@ -4,7 +4,7 @@ Public API (v0.1). Three combinable pieces -- LGC (optional) -> alignment -> cla
 
 - :func:`lgctk.lgc.lgc_symmetric`, :func:`lgctk.lgc.lgc_random` -- LGC within recorded segments (mandatory
   subject/segment metadata); skip them to switch LGC off.
-- :class:`lgctk.pipelines.RCTMDM` -- Riemannian re-centering (RCT) + MDM with an unlabelled target domain.
+- :class:`lgctk.pipelines.RCTMDM` -- Riemannian re-centring (RCT) + MDM with an unlabelled target domain.
 - :class:`lgctk.pipelines.TSALR` -- tangent space alignment + logistic regression with a labelled target calibration.
 - :func:`lgctk.evaluation.loso_unlabelled_target`, :func:`lgctk.evaluation.loso_calibrated` -- leave-one-subject-out
   evaluators; the only components that see evaluation labels (label firewall).

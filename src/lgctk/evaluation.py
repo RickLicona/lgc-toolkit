@@ -2,8 +2,9 @@
 
 The evaluator is the only component that holds evaluation labels and scores the predictions itself.
 
-- :func:`loso_unlabelled_target`: for each target it hands the pipeline the covariances and domains of ALL subjects
-  plus the labels of the SOURCE windows.
+- :func:`loso_unlabelled_target`: for each target domain it hands the pipeline the covariances and domains of all
+  other subjects and of the current target domain (with one domain per subject: of ALL subjects), plus the labels of
+  the SOURCE windows.
 - :func:`loso_calibrated`: for each target it hands the pipeline the labelled sources, the labelled CALIBRATION windows
   of the target and the target TEST covariances; the test labels stay here.
 """
@@ -12,7 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from sklearn.metrics import balanced_accuracy_score, f1_score
 
-from .validation import check_covariances, check_domains, check_partition
+from .validation import check_covariances, check_domains, check_identifiers, check_partition
 
 FIT_ORDERS = ("sources_then_target", "as_given")
 
@@ -51,11 +52,23 @@ class LOSOResult:
         return float(np.mean([r["balanced_accuracy"] for r in self.per_subject]))
 
 
-@dataclass
+@dataclass(init=False)
 class CalibratedLOSOResult(LOSOResult):
-    """:class:`LOSOResult` of the test windows plus, per target, the window IDs used as calibration."""
+    """:class:`LOSOResult` of the test windows plus, per target, the window IDs used as calibration.
+
+    The constructor keeps the v0.1 positional order (``calibration_window_ids`` is the sixth argument); the fields added
+    in v0.2, ``domain_ids`` and ``per_domain``, are keyword-only.
+    """
 
     calibration_window_ids: dict = field(default_factory=dict)
+
+    def __init__(self, window_ids, subject_ids, y_true, y_pred, per_subject=None, calibration_window_ids=None, *,
+                 domain_ids=None, per_domain=None):
+        self.window_ids, self.subject_ids, self.y_true, self.y_pred = window_ids, subject_ids, y_true, y_pred
+        self.per_subject = [] if per_subject is None else per_subject
+        self.calibration_window_ids = {} if calibration_window_ids is None else calibration_window_ids
+        self.domain_ids = domain_ids
+        self.per_domain = [] if per_domain is None else per_domain
 
 
 def score(y_true, y_pred, classes=None):
@@ -118,6 +131,12 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
     """
     if fit_order not in FIT_ORDERS:
         raise ValueError(f"fit_order must be one of {FIT_ORDERS}")
+    if domain_ids is not None:                                # validated on the ORIGINAL identifiers, before any
+        n_raw = len(covs)                                     # conversion to text (the v0.1 path is unchanged)
+        domains = check_domains(subject_ids, domain_ids, segment_ids)
+        check_identifiers("window_ids", window_ids, n_raw)
+    elif segment_ids is not None:
+        raise ValueError("segment_ids is only used together with domain_ids")
     covs = np.asarray(covs)
     subject_ids = np.asarray(subject_ids).astype(str)
     labels = np.asarray(labels).astype(int)
@@ -128,11 +147,7 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
     if len(np.unique(window_ids)) != n:
         raise ValueError("window_ids must be unique")
     if domain_ids is None:
-        if segment_ids is not None:
-            raise ValueError("segment_ids is only used together with domain_ids")
         domains = subject_ids
-    else:
-        domains = check_domains(subject_ids, domain_ids, segment_ids)
     order_subjects = list(dict.fromkeys(subject_ids.tolist()))
     targets = order_subjects if targets is None else [str(t) for t in targets]
     if domain_ids is not None and len(set(targets)) != len(targets):

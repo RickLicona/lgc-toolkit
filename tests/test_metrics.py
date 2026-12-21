@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 from sklearn.metrics import balanced_accuracy_score, recall_score
 
-from lgctk import RCTMDM, TSALR, LOSOResult, lgc_symmetric, loso_calibrated, loso_unlabelled_target
+from lgctk import RCTMDM, TSALR, CalibratedLOSOResult, LOSOResult, lgc_symmetric, loso_calibrated, loso_unlabelled_target
 from lgctk.evaluation import score
 
 from synthetic import CAL_BLOCKS, K, featurize, make_recordings
@@ -49,6 +49,35 @@ class TestScore(unittest.TestCase):
         self.assertTrue(np.isnan(res.mean_balanced_accuracy))
         res.per_subject[1]["balanced_accuracy"] = 0.8
         self.assertAlmostEqual(res.mean_balanced_accuracy, 0.7)
+
+
+class TestResultConstructors(unittest.TestCase):
+    """Codex 83, H2: the v0.1 positional order of CalibratedLOSOResult is kept; v0.2 fields are keyword-only."""
+
+    def test_calibrated_six_positional_arguments(self):
+        cal = {"subject_01": np.array(["w1"])}
+        r = CalibratedLOSOResult(np.arange(2), np.array(["a", "a"]), np.zeros(2), np.zeros(2), [dict(n=2)], cal)
+        self.assertIs(r.calibration_window_ids, cal)
+        self.assertIsNone(r.domain_ids)
+        self.assertEqual(r.per_domain, [])
+        with self.assertRaises(TypeError):
+            CalibratedLOSOResult(np.arange(2), np.array(["a", "a"]), np.zeros(2), np.zeros(2), [], cal, None)
+
+    def test_calibrated_by_name_and_defaults_not_shared(self):
+        r = CalibratedLOSOResult(window_ids=np.arange(1), subject_ids=np.array(["a"]), y_true=np.zeros(1),
+                                 y_pred=np.zeros(1), domain_ids=np.array(["a"]), per_domain=[dict(domain="a")])
+        self.assertEqual(r.per_domain, [dict(domain="a")])
+        a = CalibratedLOSOResult(np.arange(1), np.array(["a"]), np.zeros(1), np.zeros(1))
+        b = CalibratedLOSOResult(np.arange(1), np.array(["a"]), np.zeros(1), np.zeros(1))
+        a.per_subject.append(1)
+        a.per_domain.append(1)
+        a.calibration_window_ids["x"] = 1
+        self.assertEqual((b.per_subject, b.per_domain, b.calibration_window_ids), ([], [], {}))
+
+    def test_losoresult_five_positional_arguments_unchanged(self):
+        r = LOSOResult(np.arange(1), np.array(["a"]), np.zeros(1), np.zeros(1), [dict(n=1)])
+        self.assertEqual(r.per_subject, [dict(n=1)])
+        self.assertIsNone(r.domain_ids)
 
 
 class TestEvaluatorScores(unittest.TestCase):

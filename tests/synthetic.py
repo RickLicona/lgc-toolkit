@@ -103,13 +103,24 @@ class ObservedRCTMDM(RCTMDM):
     def _estimator(self):
         est = super()._estimator()
         self._spy = FitSpy(est)
+        self._mdm_input = []
+        fit = est.fit
+
+        def record_input(X, y, *args, **kwargs):          # matrices MDM is fitted on (re-centred, normalised if UDN)
+            self._mdm_input.append(np.array(X, copy=True))
+            return fit(X, y, *args, **kwargs)
+
+        est.fit = record_input
         return est
 
     def fit_predict(self, X, domains, target_domain, y_source):
         y_hat = super().fit_predict(X, domains, target_domain, y_source)
         call = self._spy.calls[-1]
+        state = {"covmeans_": np.array(self.estimator_.covmeans_), "mdm_input": self._mdm_input[-1]}
+        for d, w in sorted(dict(self.pipeline_.steps)["tlcenter"].centers_.items()):
+            state[f"tlcenter.filters_[{d}]"] = np.array(w.filters_)
         self.log.append(dict(target=target_domain, domains=np.array(domains), y_fed=call["y"],
-                             w_fed=call["sample_weight"], state={"covmeans_": np.array(self.estimator_.covmeans_)}))
+                             w_fed=call["sample_weight"], state=state))
         return y_hat
 
 

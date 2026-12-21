@@ -82,6 +82,15 @@ class TestUnitDeterminant(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 unit_determinant(bad)
 
+    def test_normalisation_error_is_raised(self):
+        # valid SPD input (eigenvalues 1e300 and 1e-12 x 100, all resolved by eigvalsh) whose normalised entries
+        # overflow: det^(1/101) = 10^(-900/101), so the first entry becomes ~1e308.9 (not finite in float64). The
+        # output threshold is not changed to trigger this branch.
+        X = np.diag([1e300] + [1e-12] * 100)[None]
+        self.assertGreater(np.linalg.eigvalsh(X[0]).min(), 0)
+        with self.assertRaises(NormalisationError):
+            unit_determinant(X)
+
     def test_normalisation_error_is_not_value_error(self):
         self.assertTrue(issubclass(NormalisationError, ArithmeticError))
         self.assertFalse(issubclass(NormalisationError, ValueError))

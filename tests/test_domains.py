@@ -160,6 +160,40 @@ class TestDomains(unittest.TestCase):
             loso_unlabelled_target(self.X, self.subj, self.y, RecordingPipeline(), window_ids=self.ids,
                                    domain_ids=self.dom, targets=["P1", "P1"])
 
+    def test_identifiers_validated_before_conversion(self):
+        # cases reproduced in the Codex 83 audit (H1): each must be rejected BEFORE any fit, as a list and as an
+        # object array (the guarantee must not depend on the container)
+        X = self.X[:4]
+        y = np.array([0, 1, 0, 1])
+        base = dict(subj=["p", "p", "q", "q"], dom=["p1", "p2", "q1", "q1"], seg=["s1", "s2", "s3", "s3"],
+                    wid=["w0", "w1", "w2", "w3"])
+        cases = {
+            "domains 1 and '1' merged": dict(dom=[1, "1", "q1", "q1"]),
+            "NaN domains": dict(dom=[np.nan, np.nan, "q1", "q1"]),
+            "None domain": dict(dom=[None, "p2", "q1", "q1"]),
+            "missing subjects": dict(subj=[None, None, "q", "q"]),
+            "empty subjects": dict(subj=["", "", "q", "q"]),
+            "subjects 1 and '1' merged": dict(subj=[1, "1", "q", "q"], dom=["a", "b", "q1", "q1"]),
+            "NaN window id": dict(wid=["w0", np.nan, "w2", "w3"]),
+            "empty segment": dict(seg=["", "s2", "s3", "s3"]),        # no crossing: only the empty name is wrong
+        }
+        for name, change in cases.items():
+            for container in ("list", "object array"):
+                kw = {**base, **change}
+                if container == "object array":
+                    kw = {k: np.array(v, dtype=object) for k, v in kw.items()}
+                pipe = RecordingPipeline()
+                with self.subTest(name, container=container):
+                    with self.assertRaises(ValueError):
+                        loso_unlabelled_target(X, kw["subj"], y, pipe, window_ids=kw["wid"], domain_ids=kw["dom"],
+                                               segment_ids=kw["seg"])
+                    self.assertEqual(pipe.calls, [], "a fit ran before the error")
+
+    def test_valid_mixed_types_accepted(self):
+        # distinct identifiers that stay distinct as text are not an error
+        out = check_domains(np.array([1, 1, 2, 2]), [1.5, 1.5, "b", "b"])
+        self.assertEqual(out.tolist(), ["1.5", "1.5", "b", "b"])
+
     def test_check_domains_returns_str(self):
         out = check_domains(self.subj, self.dom, self.seg)
         self.assertEqual(out.dtype.kind, "U")

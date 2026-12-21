@@ -33,7 +33,7 @@ class _UnitDeterminantStep(BaseEstimator, TransformerMixin):
 
 
 class RCTMDM:
-    """Riemannian re-centering (RCT, ``TLCenter``) + minimum distance to mean (MDM), unlabelled target.
+    """Riemannian re-centring (RCT, ``TLCenter``) + minimum distance to mean (MDM), unlabelled target.
 
     Data access per fit:
 
@@ -137,7 +137,7 @@ class TSALR:
     own and has no fitted state, so the test matrices still enter no fit.
 
     Reproducibility: ``TLRotate`` fits a one-component PCA without ``random_state`` and scikit-learn may use its
-    randomized solver, i.e. the legacy global NumPy RNG. The fit therefore runs with ``np.random.seed(fit_seed)``
+    randomised solver, i.e. the legacy global NumPy RNG. The fit therefore runs with ``np.random.seed(fit_seed)``
     (the previous global state is saved and restored afterwards) and, if ``blas_threads`` is set, fit and predict run
     under ``threadpool_limits(blas_threads)``. Do not run fits of this class concurrently in threads of one process:
     they share the global RNG.

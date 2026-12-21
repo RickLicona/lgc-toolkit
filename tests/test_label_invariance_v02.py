@@ -25,7 +25,9 @@ UDN_CONFIGS = {
 DOMAIN_CONFIGS = {
     "sessions/RCT": dict(lgc="none", udn=False),
     "sessions/RCT+UDN": dict(lgc="none", udn=True),
+    "sessions/LGC_random_K3+RCT": dict(lgc="random", udn=False),
     "sessions/LGC_random_K3+RCT+UDN": dict(lgc="random", udn=True),
+    "sessions/LGC_K3+RCT/as_given": dict(lgc="symmetric", udn=False, fit_order="as_given"),
     "sessions/LGC_K3+RCT+UDN/as_given": dict(lgc="symmetric", udn=True, fit_order="as_given"),
 }
 DOMAIN_KEYS = ("y_hat", "window_ids", "X_lgc", "domains", "y_fed", "w_fed", "fit_domains")

@@ -66,7 +66,8 @@ def unit_determinant(covs):
     if len(bad):
         raise ValueError(f"matrix {int(bad[0])} has no finite positive determinant ({len(bad)} matrices in total)")
 
-    out = X / np.exp(logdet / X.shape[-1])[:, None, None]
+    with np.errstate(over="ignore"):                          # overflow is detected and reported just below
+        out = X / np.exp(logdet / X.shape[-1])[:, None, None]
 
     if not np.isfinite(out).all():
         raise NormalisationError("normalised matrices contain non-finite values")
