@@ -37,13 +37,14 @@ def main():
     ap.add_argument("--persons", nargs="+", default=PERSONS, help="persons to include (default: sub-01 ... sub-15)")
     ap.add_argument("--exclude", nargs="*", default=list(SENSITIVITY_EXCLUDED),
                     help="sessions left out, as sub-XX/ses-SY (default: sub-13/ses-S2; give none to keep all)")
+    ap.add_argument("--targets", nargs="+", help="target persons, e.g. sub-01 (default: all; the others stay sources)")
     add_panel_arguments(ap, COG_CONFIGS)
     ap.set_defaults(configs=DEFAULT)
     a = ap.parse_args()
 
     data = load_dataset(a.data, sessions(a.persons, exclude=tuple(a.exclude)))
     configs = {k: COG_CONFIGS[k] for k in a.configs}
-    pred = run_panel("unlabelled", configs, data, half_window=a.half_window, seeds=a.seeds,
+    pred = run_panel("unlabelled", configs, data, half_window=a.half_window, seeds=a.seeds, targets=a.targets,
                      fit_order="sources_then_target", segment_seed=segment_seed)
     finish(pred, a.out)
 
