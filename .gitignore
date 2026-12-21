@@ -29,6 +29,7 @@ results/
 *.fdt
 *.zip
 *.csv.gz
+*.csv
 
 # --- local parity scripts (read private references by path; never published) ---
 parity/

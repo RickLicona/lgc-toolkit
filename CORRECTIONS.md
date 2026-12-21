@@ -40,8 +40,9 @@ Other papers are not covered by this table.
 ## Corrected results
 Mean accuracy (%) ± standard deviation across subjects, leave-one-subject-out, every subject as target, target without
 labels (`loso_unlabelled_target`, `RCTMDM`, UDN disabled). Windows of 4 s with a 2 s step at 128 Hz, Ledoit-Wolf
-covariances, LGC K = 10. Highest mean per column in bold. The package reproduces the predictions behind every figure
-window by window in the registered environment ([VALIDATION.md](VALIDATION.md)).
+covariances, LGC K = 10. Highest mean per column in bold. lgc-toolkit v0.1 reproduces the predictions behind every
+figure window by window in the registered environment; the regression with v0.2 is recorded in
+[VALIDATION.md](VALIDATION.md#v02).
 
 **NAT 2026, Team Metrics** (TNO; mental workload, 34 participants, binary; alpha 8–13 Hz, theta 4–7 Hz):
 

@@ -67,7 +67,7 @@ Notation, used consistently throughout the diagram:
               ▼                              ▼
  ┌────────────────────────┐   ┌────────────────────────────┐
  │          RCT           │   │    UDN (optional)          │
- │  Riemannian centering  │   │  Unit-determinant          │
+ │  Riemannian centring   │   │  Unit-determinant          │
  │    of each domain      │   │  normalisation             │
  └────────────────────────┘   └────────────────────────────┘
               │                              │
@@ -75,7 +75,7 @@ Notation, used consistently throughout the diagram:
  ┌────────────────────────┐   ┌────────────────────────────┐
  │    UDN (optional)      │   │  Tangent Space Alignment   │
  │  Unit-determinant      │   │ Tangent-space projection,  │
- │  normalisation         │   │   centering, scaling and   │
+ │  normalisation         │   │   centring, scaling and    │
  │                        │   │    supervised rotation     │
  └────────────────────────┘   └────────────────────────────┘
               │                              │
@@ -180,7 +180,8 @@ python -m pytest
 | threadpoolctl | ≥ 3.5.0 |
 | pandas (examples only) | ≥ 2.2.2 |
 
-Tested with NumPy 1.26.4 and 2.0.2, scikit-learn 1.4.2 and 1.6.1. The reference results were produced with Python
+Version 0.1 was tested with NumPy 1.26.4 and 2.0.2, scikit-learn 1.4.2 and 1.6.1; version 0.2 has been tested in the
+reference environment. The reference results were produced with Python
 3.9.16, NumPy 1.26.4, SciPy 1.13.1, scikit-learn 1.4.2 and PyRiemann 0.9
 ([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)).
 
@@ -336,8 +337,10 @@ print(f"Mean test accuracy: {result.mean_accuracy:.1%}")
 ```
 
 Symmetric LGC was applied to whole segments; since the partition never splits a segment, this equals applying it to
-the calibration and test parts separately. Random LGC (`lgc_random(..., seed=42)`) needs the target prepared
-separately and passed as `target_covs` ([examples/team_metrics_tsa_lr_calibrated.py](examples/team_metrics_tsa_lr_calibrated.py)).
+the calibration and test parts separately. Random LGC (`lgc_random(..., seed=42)`) draws differently over the whole
+subject and over each part: choose the scope and, for separate parts, pass the target's representation as
+`target_covs` ([examples/team_metrics_tsa_lr_calibrated.py](examples/team_metrics_tsa_lr_calibrated.py),
+`--target-lgc-scope`). Neighbourhoods never cross a segment with either scope.
 Both pipelines accept `udn=True` (`RCTMDM(udn=True)`, `TSALR(udn=True)`). With several sessions per participant,
 pass `domain_ids` (e.g. participant x session) to `loso_unlabelled_target`: folds stay leave-one-subject-out and each
 session is re-centred on its own. Worked examples on Team Metrics, DEAP and COG-BCI (data not included):
@@ -345,7 +348,7 @@ session is re-centred on its own. Worked examples on Team Metrics, DEAP and COG-
 
 ## Publications
 
-LGC was introduced in the conference papers below. The toolkit runs their configurations with the examples listed.
+LGC was introduced in the conference papers below. For each, a dataset example runs the toolkit on the same data.
 
 ### NAT'26 (Berlin)
 
@@ -354,7 +357,7 @@ Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proc
 Technology Conference (NAT'26)* (pp. 88–91). BTU open. Volume DOI:
 [10.26127/BTUOPEN-7514](https://doi.org/10.26127/BTUOPEN-7514).
 
-Team Metrics, mental workload; RCT + MDM and symmetric LGC + RCT + MDM:
+Dataset example (Team Metrics, mental workload; RCT + MDM and symmetric LGC + RCT + MDM):
 [examples/team_metrics_rct_mdm_unlabelled_target.py](examples/team_metrics_rct_mdm_unlabelled_target.py)
 (`--configs RCT+MDM LGC-sym+RCT+MDM`, `--band alpha` or `theta`).
 
@@ -365,7 +368,7 @@ Geometric Consistency and Riemannian Transfer Learning. In *2026 IEEE Internatio
 eXtended Reality, Artificial Intelligence and Neural Engineering (MetroXRAINE)* (pp. 660–665). Chemnitz, Germany.
 https://doi.org/10.1109/MetroXRAINE70721.2026.11808065
 
-DEAP, valence and arousal; RCT + MDM and symmetric LGC + RCT + MDM:
+Dataset example (DEAP, valence and arousal; RCT + MDM and symmetric LGC + RCT + MDM):
 [examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py)
 (`--configs RCT+MDM LGC-sym+RCT+MDM`, `--task valence` or `arousal`).
 
@@ -462,7 +465,7 @@ covers all versions and resolves to the latest one; the DOI of each version is l
   title     = {lgc-toolkit: Local Geometric Consistency for cross-subject {EEG} transfer learning},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {0.2.0},
+  version   = {0.2.0.dev0},
   doi       = {10.5281/zenodo.23522859},
   url       = {https://github.com/RickLicona/lgc-toolkit}
 }

@@ -100,6 +100,24 @@ def _check_input(data, channels, fs, band):
         raise ValueError("the rows of each subject must be contiguous")
 
 
+def _one_to_one(original, encoded, what):
+    """Every distinct original tuple must map to its own encoded identifier (checked before any feature)."""
+    pairs = set(zip(original, encoded))
+    if len({o for o, _ in pairs}) != len(pairs) or len({e for _, e in pairs}) != len(pairs):
+        raise ValueError(f"{what}: distinct (subject, session, ...) values share one identifier once combined; "
+                         "rename the sessions or segments so that their combination is unambiguous")
+
+
+def _with_session_segments(data):
+    """Segment identifier "session/segment" and domain "subject|session", checked to be one-to-one with the original
+    tuples, so that no two recorded segments or sessions can be merged before filtering and windowing."""
+    subj, ses, seg = data["subject"].tolist(), data[SESSION].tolist(), data["segment"].tolist()
+    segment_ids = [f"{s}/{g}" for s, g in zip(ses, seg)]
+    _one_to_one(list(zip(subj, ses, seg)), list(zip(subj, segment_ids)), "segments")
+    _one_to_one(list(zip(subj, ses)), [f"{p}|{s}" for p, s in zip(subj, ses)], "sessions")
+    return data.assign(segment=segment_ids)
+
+
 def prepare(data, channels, fs, band=(8, 13), window_sec=4, step_sec=2, half_window=10):
     """Per segment: band-pass, sliding windows, Ledoit-Wolf covariances; then symmetric LGC.
 
@@ -110,7 +128,7 @@ def prepare(data, channels, fs, band=(8, 13), window_sec=4, step_sec=2, half_win
     """
     _check_input(data, channels, fs, band)
     if SESSION in data.columns:
-        data = data.assign(segment=data[SESSION].astype(str) + "/" + data["segment"].astype(str))
+        data = _with_session_segments(data)
     covariances, metadata = [], []
     for (subject, segment), rows in data.groupby(["subject", "segment"], sort=False):
         if rows["label"].nunique() != 1:

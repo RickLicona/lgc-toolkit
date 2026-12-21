@@ -74,8 +74,8 @@ class TestDriver(unittest.TestCase):
             self.assertEqual(set(pred["window_id"]), set(d["ids"][test]))
 
     def test_adaptation_test_equals_an_independent_implementation(self):
-        # sources re-centred by their own mean, target centre from its adaptation part only, MDM on the sources only,
-        # test re-centred with the adaptation centre (the second reference form); with and without UDN
+        # algebraic contrast (not a literal reference): sources re-centred by their own mean, target centre from its
+        # adaptation part only, MDM on the sources only; the literal DEAP sequence is tested in TestWhiteningAdapter
         from pyriemann.classification import MDM
         from pyriemann.preprocessing import Whitening
         from lgctk import unit_determinant
@@ -264,6 +264,266 @@ class TestTeamMetricsExamplesEndToEnd(unittest.TestCase):
         self.assertEqual(table["config"].tolist(), ["MDM", "UDN+TSA-LR", "LGC-rand+TSA-LR"])
         for config in table["config"]:
             self.assertTrue(pred[pred["config"] == config]["window_id"].str.match(r"b[78]_").all())
+
+
+@unittest.skipIf(pd is None, "pandas not installed")
+class TestWhiteningAdapter(unittest.TestCase):
+    """Codex 84, H2: the DEAP adaptation/test adapter against the literal sequence of the reference run."""
+
+    @staticmethod
+    def reference(d, t, udn):
+        # literal copy of the reference sequence: per-source whitening with uniform weights, target whitening fitted
+        # in float64 on the adaptation part and symmetrised output, N() on sources and test, MDM on sources only
+        from pyriemann.classification import MDM
+        from pyriemann.preprocessing import Whitening
+        from threadpoolctl import threadpool_limits
+        from lgctk.pipelines import MDM_METRIC
+
+        def sym(Y):
+            return 0.5 * (Y + np.swapaxes(Y, -1, -2))
+
+        def N(X):
+            X = np.asarray(X, dtype=np.float64)
+            return X / np.exp(np.linalg.slogdet(X)[1] / X.shape[-1])[..., None, None]
+
+        rc = {}
+        for s in sorted(set(d["subj"].tolist())):
+            X = d["covs"][d["subj"] == s]
+            rc[s] = Whitening(metric="riemann").fit(X, sample_weight=np.ones(len(X)) / len(X)).transform(X)
+        srcs = [s for s in dict.fromkeys(d["subj"].tolist()) if s != t]
+        X_src = np.concatenate([rc[s] for s in srcs])
+        y_src = np.concatenate([d["y"][d["subj"] == s] for s in srcs]).astype(int)
+        adapt = (d["subj"] == t) & (d["partition"] == "calibration")
+        test = (d["subj"] == t) & (d["partition"] == "test")
+        w = Whitening(metric="riemann").fit(np.asarray(d["covs"][adapt], dtype=np.float64))
+        X_te = sym(w.transform(np.asarray(d["covs"][test], dtype=np.float64)))
+        if udn:
+            X_src, X_te = N(X_src), N(X_te)
+        with threadpool_limits(limits=1):
+            clf = MDM(metric=MDM_METRIC, n_jobs=1).fit(X_src, y_src)
+            return np.array(w.filters_), np.array(clf.covmeans_), clf.predict(X_te).astype(int)
+
+    def test_literal_sequence(self):
+        import _recipes
+        d = synthetic_data()
+        for t in ("subject_01", "subject_03"):
+            for udn in (False, True):
+                src = d["subj"] != t
+                adapt = (d["subj"] == t) & (d["partition"] == "calibration")
+                test = (d["subj"] == t) & (d["partition"] == "test")
+                m = _recipes.WhiteningRCTMDM(udn=udn)
+                y = m.fit_predict(d["covs"][src], d["y"][src], d["subj"][src], d["covs"][adapt], None,
+                                  d["covs"][test], t)
+                filt, means, y_ref = self.reference(d, t, udn)
+                np.testing.assert_array_equal(np.array(m.target_whitening_.filters_), filt)
+                np.testing.assert_array_equal(np.array(m.estimator_.covmeans_), means)
+                np.testing.assert_array_equal(y, y_ref)
+
+
+@unittest.skipIf(pd is None, "pandas not installed")
+class TestAdaptationInvarianceMatrix(unittest.TestCase):
+    """Arms A, A2 (true labels) and B, B2 (target labels inverted, adaptation and test), partition fixed; for both
+    adapters, LGC none/symmetric/random and UDN off/on. Predictions and fitted state must not change."""
+
+    def test_matrix(self):
+        import _recipes
+        d = synthetic_data()
+        t = "subject_02"
+        states = []
+        real = {k: c.fit_predict for k, c in _recipes.ADAPTATION_ADAPTERS.items()}
+
+        def capture(kind):
+            def wrapped(obj, *args):
+                out = real[kind](obj, *args)
+                if kind == "pipeline":
+                    centre = dict(obj.model_.pipeline_.steps)["tlcenter"].centers_[args[-1]].filters_
+                    states.append((np.array(centre), np.array(obj.model_.estimator_.covmeans_)))
+                else:
+                    states.append((np.array(obj.target_whitening_.filters_), np.array(obj.estimator_.covmeans_)))
+                return out
+            return wrapped
+
+        for adapter, lgc, udn in [(a, g, u) for a in ("pipeline", "whitening") for g in ("none", "symmetric", "random")
+                                  for u in (False, True)]:
+            with self.subTest(adapter=adapter, lgc=lgc, udn=udn):
+                arms = []
+                for flip in (False, False, True, True):
+                    y = d["y"].copy()
+                    if flip:
+                        y[d["subj"] == t] = 1 - y[d["subj"] == t]
+                    states.clear()
+                    with mock.patch.object(_recipes.ADAPTATION_ADAPTERS[adapter], "fit_predict", capture(adapter)):
+                        pred = _recipes.run_panel("adaptation-test", {"x": dict(lgc=lgc, udn=udn)}, {**d, "y": y},
+                                                  half_window=K, seeds=(42,), targets=[t], adapter=adapter,
+                                                  log=lambda m: None)
+                    arms.append((pred, states[0]))
+                (A, sA), (A2, sA2), (B, sB), (B2, sB2) = arms
+                self.assertFalse(np.array_equal(A["y_true"], B["y_true"]))          # the intervention arrived
+                for (p, s), (q, r) in (((A, sA), (A2, sA2)), ((B, sB), (B2, sB2)), ((A, sA), (B, sB))):
+                    np.testing.assert_array_equal(p["y_pred"], q["y_pred"])
+                    for a_, b_ in zip(s, r):
+                        np.testing.assert_array_equal(a_, b_)
+
+
+@unittest.skipIf(pd is None, "pandas not installed")
+class TestMDMReferenceRows(unittest.TestCase):
+    """The MDM reference is fitted on exactly the source rows (spy on MDM.fit), in every route; a control that adds
+    the calibration rows must be detected even when its predictions do not change."""
+
+    def fitted_rows(self, route, data, make=None, **kw):
+        import contextlib
+        import _recipes
+        from pyriemann.classification import MDM
+        seen, real = [], MDM.fit
+
+        def spy(obj, X, y, *a, **k):
+            seen.append(np.array(X, copy=True))
+            return real(obj, X, y, *a, **k)
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(MDM, "fit", spy))
+            if make is not None:
+                stack.enter_context(mock.patch.object(_recipes, "CalibratedPanelMDM", make))
+            _recipes.run_panel(route, {"MDM": dict(mdm=True)}, data, log=lambda m: None, **kw)
+        return seen
+
+    def test_source_rows_only(self):
+        d = synthetic_data()
+        t = "subject_04"
+        expected = d["covs"][d["subj"] != t]
+        for route in ("unlabelled", "calibrated", "adaptation-test"):
+            seen = self.fitted_rows(route, d, targets=[t])
+            self.assertEqual(len(seen), 1, route)
+            np.testing.assert_array_equal(seen[0], expected, err_msg=route)
+        # several sessions per subject: no session of the target among the fitted rows
+        dom = np.array([f"{s}_ses{1 if b <= 2 else 2}" for s, b in zip(d["subj"], d["seg"])])
+        seen = self.fitted_rows("unlabelled", {**d, "domains": dom}, targets=[t])
+        self.assertEqual(len(seen), 2)
+        for X in seen:
+            np.testing.assert_array_equal(X, expected)
+
+    def test_control_calibration_rows_detected(self):
+        import _mdm_reference
+
+        class Leaky(_mdm_reference.CalibratedPanelMDM):
+            def fit_predict(self, X_source, y_source, source_domains, X_calib, y_calib, X_test, target_domain):
+                self.fit(np.concatenate([X_source, X_calib]), np.r_[y_source, y_calib])
+                return self.predict(X_test)
+
+        d = synthetic_data()
+        t = "subject_04"
+        seen = self.fitted_rows("calibrated", d, make=Leaky, targets=[t])
+        self.assertFalse(np.array_equal(seen[0], d["covs"][d["subj"] != t]))
+
+
+@unittest.skipIf(pd is None, "pandas not installed")
+class TestCOGBCIReader(unittest.TestCase):
+    """Codex 84, H3: the reader of the competition archives on a small synthetic file of the same format (fewer epochs
+    and samples per file; everything else as in the release)."""
+
+    N_EP, N_S = 6, 100
+
+    def make_folder(self, person="sub-01", n_records=None, bad_event=False, sessions=(1, 2)):
+        import io
+        import zipfile
+        import scipy.io
+        import _cogbci_data as cog
+        rng = np.random.default_rng(0)
+        others = [f"X{i}" for i in range(cog.N_CHANNELS - len(cog.TM31))]
+        names = list(rng.permutation(cog.TM31 + others))                     # file order differs from TM31
+        tmp = tempfile.mkdtemp()
+        p = int(person[4:])
+        with zipfile.ZipFile(Path(tmp) / f"P{p:02d}.zip", "w") as z:
+            for s in sessions:
+                for cond in cog.FILES:
+                    data = 20 * rng.standard_normal((cog.N_CHANNELS, self.N_S, self.N_EP))
+                    chan = np.zeros((cog.N_CHANNELS,), dtype=[("labels", "O")])
+                    chan["labels"] = names
+                    n = self.N_EP if n_records is None else n_records
+                    ep = np.zeros((n,), dtype=[("eventtype", "O")])
+                    ep["eventtype"] = cond
+                    if bad_event:
+                        ep["eventtype"][0] = "other"
+                    buf = io.BytesIO()
+                    scipy.io.savemat(buf, {"data": data, "chanlocs": chan, "srate": float(cog.FS),
+                                           "ref": "average", "epoch": ep})
+                    z.writestr(f"P{p:02d}/S{s}/eeg/alldata_sbj{p:02d}_sess{s}_{cond}.set", buf.getvalue())
+        return tmp, names
+
+    def load(self, folder, keys):
+        import _cogbci_data as cog
+        with mock.patch.object(cog, "N_EPOCHS", self.N_EP), mock.patch.object(cog, "EPOCH_SAMPLES", self.N_S):
+            return cog.load_dataset(folder, keys, log=lambda m: None)
+
+    def test_valid_file(self):
+        import _cogbci_data as cog
+        folder, names = self.make_folder()
+        d = self.load(folder, ["sub-01/ses-S1", "sub-01/ses-S2"])
+        self.assertEqual(d["covs"].shape, (4 * self.N_EP, len(cog.TM31), len(cog.TM31)))
+        self.assertEqual(sorted(set(d["seg"].tolist())), [1, 2, 3, 4])            # unique across sessions
+        self.assertEqual(sorted(set(d["domains"].tolist())), ["sub-01_S1", "sub-01_S2"])
+        self.assertEqual(d["ids"][0], "sub-01|S1|b1|e000")
+        self.assertEqual(len(set(d["ids"].tolist())), len(d["ids"]))
+        self.assertEqual(d["y"][d["seg"] == 1].tolist(), [1] * self.N_EP)         # block 1 = MATBdiff = class 1
+        # channels selected by name: the epochs equal the file rows of the TM31 names, in TM31 order
+        m = cog.read_set(folder, "sub-01", "S1", "MATBeasy")
+        with mock.patch.object(cog, "N_EPOCHS", self.N_EP), mock.patch.object(cog, "EPOCH_SAMPLES", self.N_S):
+            x = cog.epochs(m, "test")
+        rows = [names.index(c) for c in cog.TM31]
+        np.testing.assert_array_equal(x, np.transpose(np.asarray(m["data"])[rows], (2, 0, 1)))
+
+    def test_epoch_records_must_cover_every_epoch(self):
+        for n in (1, self.N_EP - 1, self.N_EP + 1):
+            folder, _ = self.make_folder(n_records=n, sessions=(1,))
+            with self.subTest(records=n), self.assertRaises(SystemExit):
+                self.load(folder, ["sub-01/ses-S1"])
+
+    def test_discrepant_event_type(self):
+        folder, _ = self.make_folder(bad_event=True, sessions=(1,))
+        with self.assertRaises(SystemExit):
+            self.load(folder, ["sub-01/ses-S1"])
+
+
+@unittest.skipIf(pd is None, "pandas not installed")
+class TestQuickstartCollisions(unittest.TestCase):
+    """Codex 84, H1: combined session/segment or subject/session identifiers that collide are refused before any
+    filtering, so that no two recorded segments or sessions are merged."""
+
+    def frame(self, rows):
+        import csv_quickstart as qs
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "e.csv"
+        qs.make_synthetic_csv(path, n_subjects=1, n_segments=len(rows), segment_sec=8)
+        data = pd.read_csv(path)
+        segs = sorted(data["segment"].unique())
+        mapping = {g: r for g, r in zip(segs, rows)}
+        data["session"] = [mapping[g][1] for g in data["segment"]]
+        data["subject"] = [mapping[g][0] for g in data["segment"]]
+        data["segment"] = [mapping[g][2] for g in data["segment"]]
+        return data
+
+    def test_segment_and_session_collisions_refused_before_filtering(self):
+        import csv_quickstart as qs
+        cases = {
+            # first and third segments share a class (synthetic labels alternate), so only the identifier check
+            # can catch their merge
+            "segments": [("P", "A", "B/C"), ("P", "A", "D"), ("P", "A/B", "C")],
+            "sessions": [("P|Q", "R", "x"), ("P|Q", "R", "y"), ("P", "Q|R", "x"), ("P", "Q|R", "y")],
+        }
+        for name, rows in cases.items():
+            data = self.frame(rows)
+            with self.subTest(name), mock.patch.object(qs, "bandpass", side_effect=AssertionError("filtered")):
+                with self.assertRaises(ValueError):
+                    qs.prepare(data, ["Fp1", "Fp2"], 128, half_window=1)
+
+    def test_valid_sessions_keep_segments_apart(self):
+        import csv_quickstart as qs
+        data = self.frame([("P", "S1", "t1"), ("P", "S1", "t2"), ("P", "S2", "t1"), ("P", "S2", "t2")])
+        X, meta, ids = qs.prepare(data, ["Fp1", "Fp2"], 128, half_window=1)
+        self.assertEqual(sorted(meta["segment"].unique()), ["S1/t1", "S1/t2", "S2/t1", "S2/t2"])
+        self.assertEqual(sorted(meta["domain"].unique()), ["P|S1", "P|S2"])
+        self.assertEqual(len(meta), 4 * 3)                                          # 8 s segments: 3 windows each
 
 
 if __name__ == "__main__":

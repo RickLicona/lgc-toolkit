@@ -31,7 +31,7 @@ FILES = {"MATBeasy": 0, "MATBdiff": 1}
 FS, BAND, N_EPOCHS, EPOCH_SAMPLES, N_CHANNELS = 250, (8, 13), 149, 500, 61
 UNIT_RANGE_UV = (0.1, 1000.0)          # loose sanity bound on the median |x| per file, in microvolts
 PERSONS = [f"sub-{p:02d}" for p in range(1, 16)]
-# Cohort of the published sensitivity analysis: 15 persons, sessions 1-2, without sub-13/ses-S2 (left out there to pair
+# Reference sensitivity cohort: 15 persons, sessions 1-2, without sub-13/ses-S2 (left out there to pair
 # the sessions with another preparation, not because of its quality): 29 sessions.
 SENSITIVITY_EXCLUDED = ("sub-13/ses-S2",)
 
@@ -95,7 +95,11 @@ def load_dataset(folder, session_keys, band=BAND, log=print):
             x = epochs(m, f"{key}/{cond}")
             xf = bandpass(x, band[0], band[1], fs=FS, axis=-1).astype(np.float32)     # per epoch, never across
             covs.append(lw_covariances(xf))
-            types = {str(e.eventtype) for e in np.atleast_1d(m["epoch"])}
+            records = np.atleast_1d(m["epoch"])                    # one record per epoch, each of the file's type
+            if not len(records) == N_EPOCHS == len(x):
+                raise SystemExit(f"{key}/{cond}: {len(records)} epoch records for {len(x)} epochs "
+                                 f"(expected {N_EPOCHS})")
+            types = {str(e.eventtype) for e in records}
             if types != {cond}:
                 raise SystemExit(f"{key}/{cond}: event types {sorted(types)} differ from the file name")
             b = block_id(session, cond)

@@ -5,8 +5,9 @@ the package API**: they show one recommended way of building segments, partition
 decisions marked below belong to the scientist. No data are included: Team Metrics is a private dataset, and DEAP and
 COG-BCI are not redistributed (download them from their authors).
 
-Requirements: the package plus pandas (`pip install lgc-toolkit pandas`) and a clone of this repository, which
-contains the examples. Run from the repository root, e.g.
+Requirements: the package plus pandas and a clone of this repository, which contains the examples (the wheel on
+PyPI holds the package only; the examples and tests are in the repository and the source distribution). Install the
+package from the same clone (`pip install . pandas`) so that examples and package are the same version. Run from the repository root, e.g.
 `python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128`.
 
 | Example | Pipeline | Data access | What you decide |
@@ -21,7 +22,8 @@ contains the examples. Run from the repository root, e.g.
 Every dataset example runs, by default, the whole panel: **MDM without domain adaptation** (fitted on the sources
 only; the reference row) and the domain-adaptation pipeline **without LGC, with symmetric LGC and with random LGC**,
 each **without and with UDN**. Random LGC runs once per seed (`--seeds`, default 42 43 44). `--configs` selects rows.
-COG-BCI offers no symmetric LGC (see its input format below).
+COG-BCI is the exception: its default panel is MDM, RCT + MDM and random LGC + RCT + MDM without and with UDN, and
+it offers no symmetric LGC (see its input format below).
 
 ## Outputs
 
@@ -62,7 +64,7 @@ summary.
   Team Metrics montage without Cz, selected by name. Epochs are filtered one at a time (8–13 Hz) and never
   concatenated: no physical continuity between epochs is assumed, so symmetric LGC is not offered and random LGC draws
   inside each file with a seed derived from (person, session, block, seed). The default cohort, 15 persons and 29
-  sessions (`sub-13/ses-S2` left out), is the one of the published sensitivity analysis; other selections
+  sessions (`sub-13/ses-S2` left out), is the reference sensitivity cohort; other selections
   (`--persons`, `--exclude`) do not inherit its figures. This preparation differs from the authors' raw recordings;
   the example does not reproduce any other preprocessing of them.
 

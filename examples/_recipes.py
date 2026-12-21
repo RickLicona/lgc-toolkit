@@ -105,6 +105,45 @@ class AdaptationRCTMDM:
         return np.asarray(self.model_.pipeline_.predict(np.asarray(X_test))).astype(int)
 
 
+class WhiteningRCTMDM:
+    """RCT + [UDN] + MDM with separate target adaptation and test parts, computed step by step (the sequence of the
+    DEAP reference run, kept literally for exact parity).
+
+    Each source subject is re-centred by ``Whitening(metric="riemann")`` fitted on its own windows (uniform weights);
+    the target's whitening is fitted on its ADAPTATION part in float64 and applied to its TEST part, whose output is
+    symmetrised; with ``udn`` both are normalised (``unit_determinant``); MDM is fitted on the re-centred sources only,
+    with one BLAS thread, and predicts the test part. ``y_calib`` (adaptation labels) is ignored; the driver also hands
+    placeholders only. The test windows enter no fit.
+    """
+
+    def __init__(self, udn=False):
+        self.udn = udn
+
+    def fit_predict(self, X_source, y_source, source_domains, X_calib, y_calib, X_test, target_domain):
+        from pyriemann.classification import MDM
+        from pyriemann.preprocessing import Whitening
+        from threadpoolctl import threadpool_limits
+        from lgctk import unit_determinant
+        from lgctk.pipelines import MDM_METRIC
+        X_source, domains = np.asarray(X_source), np.asarray(source_domains).astype(str)
+        parts = []
+        for d in dict.fromkeys(domains.tolist()):                  # sources are contiguous per subject
+            Xd = X_source[domains == d]
+            parts.append(Whitening(metric="riemann").fit(Xd, sample_weight=np.ones(len(Xd)) / len(Xd)).transform(Xd))
+        X_rc = np.concatenate(parts)
+        self.target_whitening_ = Whitening(metric="riemann").fit(np.asarray(X_calib, dtype=np.float64))
+        X_t = self.target_whitening_.transform(np.asarray(X_test, dtype=np.float64))
+        X_t = 0.5 * (X_t + np.swapaxes(X_t, -1, -2))
+        if self.udn:
+            X_rc, X_t = unit_determinant(X_rc), unit_determinant(X_t)
+        with threadpool_limits(limits=1):
+            self.estimator_ = MDM(metric=MDM_METRIC, n_jobs=1).fit(X_rc, np.asarray(y_source).astype(int))
+            return np.asarray(self.estimator_.predict(X_t)).astype(int)
+
+
+ADAPTATION_ADAPTERS = {"pipeline": AdaptationRCTMDM, "whitening": WhiteningRCTMDM}
+
+
 def _frame(res, config, seed):
     domains = res.subject_ids if res.domain_ids is None else res.domain_ids
     return pd.DataFrame({"config": config, "seed": seed, "target": res.subject_ids, "domain": domains,
@@ -133,9 +172,11 @@ def _per_target_placeholder(X_src, X_tgt, subj, y, partition, seg, pos, ids, mak
 
 
 def run_adaptation_test(X_src, X_tgt, subj, y, partition, seg, pos, ids, *, mdm=False, udn=False, targets=None,
-                        config="", seed="none"):
+                        config="", seed="none", adapter="pipeline"):
+    """``adapter="pipeline"``: :class:`AdaptationRCTMDM` (the package's RCTMDM); ``"whitening"``:
+    :class:`WhiteningRCTMDM` (step-by-step sequence). Both learn the target centre from the adaptation part only."""
     targets = list(dict.fromkeys(subj.tolist())) if targets is None else targets
-    make = CalibratedPanelMDM if mdm else (lambda: AdaptationRCTMDM(udn=udn))
+    make = CalibratedPanelMDM if mdm else (lambda: ADAPTATION_ADAPTERS[adapter](udn=udn))
     results = _per_target_placeholder(X_src, X_tgt, subj, y, partition, seg, pos, ids, make, targets)
     return pd.concat([_frame(r, config, seed) for r in results], ignore_index=True)
 
@@ -152,7 +193,7 @@ def run_calibrated(X_src, X_tgt, subj, y, partition, seg, pos, ids, *, mdm=False
 
 # ---- panels ---------------------------------------------------------------------------------------------------------
 def run_panel(route, configs, data, *, half_window=10, seeds=SEEDS, targets=None, fit_order="sources_then_target",
-              target_scope="partition", segment_seed=None, log=print):
+              target_scope="partition", segment_seed=None, adapter="pipeline", log=print):
     """Run every configuration of ``configs`` (names -> specs) on ``data`` and return the predictions.
 
     ``data``: dict with ``covs``, ``subj``, ``seg``, ``pos``, ``y``, ``ids`` and, depending on the route,
@@ -179,7 +220,8 @@ def run_panel(route, configs, data, *, half_window=10, seeds=SEEDS, targets=None
                 frames.append(run_unlabelled(X_src, subj, y, ids, fit_order=fit_order, domain_ids=data.get("domains"),
                                              segment_ids=seg if data.get("domains") is not None else None, **common))
             elif route == "adaptation-test":
-                frames.append(run_adaptation_test(X_src, X_tgt, subj, y, data["partition"], seg, pos, ids, **common))
+                frames.append(run_adaptation_test(X_src, X_tgt, subj, y, data["partition"], seg, pos, ids,
+                                                  adapter=adapter, **common))
             elif route == "calibrated":
                 frames.append(run_calibrated(X_src, X_tgt, subj, y, data["partition"], seg, pos, ids, **common))
             else:

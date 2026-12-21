@@ -10,9 +10,10 @@ No physical continuity between the exported epochs is assumed, so symmetric LGC 
 neighbours inside the same block (file), one call per block with a seed derived from (person, session, block, seed).
 
 The panel (``--configs``): MDM without domain adaptation (reference), RCT + MDM, random LGC + RCT + MDM and random LGC
-+ RCT + UDN + MDM, with seeds 42/43/44. The summary averages metrics over seeds within each session, then over the
++ RCT + UDN + MDM, with seeds 42/43/44 (``RCT+UDN+MDM`` is also available, as a configuration of general use without
+a reference run in this release). The summary averages metrics over seeds within each session, then over the
 sessions of each person, and reports mean and sample SD across persons. The default cohort (15 persons, sessions 1-2,
-29 sessions) is the one of the published sensitivity analysis; ``--persons`` / ``--exclude`` select others, which do
+29 sessions) is the reference sensitivity cohort; ``--persons`` / ``--exclude`` select others, which do
 not inherit its figures. Data: see ``_cogbci_data.py``. This preparation differs from the authors' raw recordings; the
 example does not reproduce any other preprocessing.
 

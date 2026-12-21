@@ -11,7 +11,9 @@ Two evaluations (``--evaluation``):
   stratified split (see ``deap_tsa_lr_calibrated.py``; the split uses the target's trial labels as a benchmark
   construction, outside the predictive function) and applied to the held-out test trials, which enter no fit. The
   adaptation labels never reach the pipeline. Random LGC of the target is applied separately to each part
-  (``--target-lgc-scope partition``, default).
+  (``--target-lgc-scope partition``, default). This evaluation runs step by step (``WhiteningRCTMDM`` in
+  ``_recipes.py``): sources re-centred by their own whitening, target whitening fitted on the adaptation part, MDM on
+  the sources only; in the fit, sources come first and the adaptation part follows.
 
 The panel (``--configs``, default all): MDM without domain adaptation (reference) and RCT + MDM without LGC, with
 symmetric LGC and with random LGC (one run per ``--seeds``), each without and with UDN (RCT -> UDN -> MDM). Data: see
@@ -46,7 +48,8 @@ def main():
     targets = None if a.targets is None else [f"subject_{t:02d}" for t in a.targets]
     configs = {k: UNLABELLED_CONFIGS[k] for k in a.configs}
     pred = run_panel("adaptation-test" if split else "unlabelled", configs, data, half_window=a.half_window,
-                     seeds=a.seeds, targets=targets, fit_order="as_given", target_scope=a.target_lgc_scope)
+                     seeds=a.seeds, targets=targets, fit_order="as_given", target_scope=a.target_lgc_scope,
+                     adapter="whitening")
     print(f"DEAP {a.task}, {a.evaluation}")
     finish(pred, a.out)
 

@@ -66,9 +66,9 @@ this environment; other platforms or library versions may change predictions nea
 
 PyRiemann 0.9 as published on PyPI declares `numpy>=2.0`, so a plain `pip install` resolves NumPy 2. The registered
 environment combines it with NumPy 1.26.4; pip reports that combination as a conflict, and it is only obtained by
-pinning NumPy after installing. The test suite passes in both: NumPy 1.26.4 with scikit-learn 1.4.2, and NumPy 2.0.2
-with scikit-learn 1.4.2 and 1.6.1 (Python 3.9.16). Bit-identical parity is claimed only for the registered
-environment.
+pinning NumPy after installing. The v0.1 test suite passed in both: NumPy 1.26.4 with scikit-learn 1.4.2, and NumPy
+2.0.2 with scikit-learn 1.4.2 and 1.6.1 (Python 3.9.16). The v0.2 suite has been run in the registered environment.
+Bit-identical parity is claimed only for the registered environment.
 
 Numerical details kept for parity: Team Metrics and COG-BCI fits of `loso_unlabelled_target` use the source subjects
 followed by the target; DEAP fits use the subjects in numerical order (`fit_order="as_given"`). The parity runs limit
@@ -83,7 +83,7 @@ the reference runs ([METHOD.md](METHOD.md#rct--mdm-rctmdm)).
   Record the scope together with the seed. The examples default to the scope of each reference run: Team Metrics,
   the whole subject; DEAP calibrated and adaptation/test, the target's two parts separately; COG-BCI, one call per
   block (file) with a seed derived from (person, session, block, seed) by SHA-256.
-- **TSA-LR.** `TLRotate` fits a one-component PCA without `random_state`, and scikit-learn may use its randomized
+- **TSA-LR.** `TLRotate` fits a one-component PCA without `random_state`, and scikit-learn may use its randomised
   solver, which draws from the legacy global NumPy RNG. `TSALR` seeds that RNG with `fit_seed` (default 42) during the
   fit, restores the previous state afterwards and, by default, limits BLAS to one thread during fit and predict
   (`blas_threads=1`). Do not run `TSALR` fits concurrently in threads of one process: they share the global RNG. The

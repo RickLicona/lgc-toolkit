@@ -16,6 +16,7 @@ from sklearn.metrics import balanced_accuracy_score, f1_score
 from .validation import check_covariances, check_domains, check_identifiers, check_partition
 
 FIT_ORDERS = ("sources_then_target", "as_given")
+_MISSING = object()          # distinguishes an omitted constructor argument from an explicit None
 
 
 @dataclass
@@ -62,13 +63,13 @@ class CalibratedLOSOResult(LOSOResult):
 
     calibration_window_ids: dict = field(default_factory=dict)
 
-    def __init__(self, window_ids, subject_ids, y_true, y_pred, per_subject=None, calibration_window_ids=None, *,
-                 domain_ids=None, per_domain=None):
+    def __init__(self, window_ids, subject_ids, y_true, y_pred, per_subject=_MISSING, calibration_window_ids=_MISSING,
+                 *, domain_ids=None, per_domain=_MISSING):
         self.window_ids, self.subject_ids, self.y_true, self.y_pred = window_ids, subject_ids, y_true, y_pred
-        self.per_subject = [] if per_subject is None else per_subject
-        self.calibration_window_ids = {} if calibration_window_ids is None else calibration_window_ids
-        self.domain_ids = domain_ids
-        self.per_domain = [] if per_domain is None else per_domain
+        self.per_subject = [] if per_subject is _MISSING else per_subject        # omitted -> new empty container;
+        self.calibration_window_ids = {} if calibration_window_ids is _MISSING else calibration_window_ids
+        self.domain_ids = domain_ids                                              # an explicit value is kept as given
+        self.per_domain = [] if per_domain is _MISSING else per_domain
 
 
 def score(y_true, y_pred, classes=None):

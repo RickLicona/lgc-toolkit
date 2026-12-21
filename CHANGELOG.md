@@ -15,8 +15,9 @@
   `team_metrics_tsa_lr_calibrated.py`, `deap_tsa_lr_calibrated.py`); new `deap_rct_mdm_unlabelled_target.py` and
   `cogbci_rct_mdm_unlabelled_target.py` (COG-BCI 2021 competition release, one domain per session). Each runs a whole
   panel (MDM without domain adaptation, and the pipeline without LGC, with symmetric and with random LGC, each without
-  and with UDN; seeds 42, 43 and 44), optionally with separate adaptation and test parts of an unlabelled target, and
-  reports balanced accuracy and recall per class. `csv_quickstart.py` gains `--udn` and an optional `session` column.
+  and with UDN; seeds 42, 43 and 44; COG-BCI without symmetric LGC), optionally with separate adaptation and test
+  parts of an unlabelled target, and reports balanced accuracy and recall per class. `csv_quickstart.py` gains
+  `--udn` and an optional `session` column.
 - **Tests.** UDN, domains, scores, example driver, and evaluation-label invariance extended to UDN and to several
   domains per subject, with new positive controls.
 - **Documentation.** README reorganised around the tool (UDN, domains, publications with the examples that run them,
