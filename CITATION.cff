@@ -9,7 +9,7 @@ abstract: >-
   (optionally one alignment domain per session), calibrated TSA with logistic regression, and leave-one-subject-out
   evaluators that alone hold the evaluation labels.
 authors:
-  - family-names: "Licona Muñoz"
+  - family-names: "Licona-Muñoz"
     given-names: "Ricardo"
   - family-names: "Guetschel"
     given-names: "Pierre"

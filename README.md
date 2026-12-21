@@ -365,7 +365,7 @@ Ledoit-Wolf covariances, LGC K = 10.
 
 ### NAT'26 (Berlin)
 
-Licona Muñoz, R., Guetschel, P., Bruin, J., Yilmaz, E., & Brouwer, A.-M. (2026). Local Geometric Consistency for
+Licona-Muñoz, R., Guetschel, P., Bruin, J., Yilmaz, E., & Brouwer, A.-M. (2026). Local Geometric Consistency for
 Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proceedings of the Fifth Neuroadaptive
 Technology Conference (NAT'26)* (pp. 88–91). BTU open. Volume DOI:
 [10.26127/BTUOPEN-7514](https://doi.org/10.26127/BTUOPEN-7514).
@@ -518,7 +518,7 @@ covers all versions and resolves to the latest one; the DOI of each version is l
 
 ```bibtex
 @software{licona2026lgctoolkit,
-  author    = {Licona Mu{\~n}oz, Ricardo and Guetschel, Pierre and Bruin, Juliette and
+  author    = {Licona-Mu{\~n}oz, Ricardo and Guetschel, Pierre and Bruin, Juliette and
                Yilmaz, Efecan and Brouwer, Anne-Marie},
   title     = {lgc-toolkit: Local Geometric Consistency for cross-subject {EEG} transfer learning},
   year      = {2026},
@@ -535,7 +535,7 @@ Earlier publications introducing LGC are listed below; corrections to their repo
 ```bibtex
 @inproceedings{licona2026lgc,
   title     = {Local Geometric Consistency for Cross-Subject {Riemannian} Transfer Learning},
-  author    = {Licona Mu{\~n}oz, Ricardo and Guetschel, Pierre and Bruin, Juliette and
+  author    = {Licona-Mu{\~n}oz, Ricardo and Guetschel, Pierre and Bruin, Juliette and
                Yilmaz, Efecan and Brouwer, Anne-Marie},
   booktitle = {Proceedings of the Fifth Neuroadaptive Technology Conference ({NAT'26})},
   editor    = {Klug, Marius and Zander, Thorsten},

@@ -4,7 +4,7 @@ Corrections of results obtained with the earlier implementation, `lgc-rct`. Upda
 the published proceedings.
 
 Publications concerned:
-- NAT 2026: Licona Muñoz, R., Guetschel, P., Bruin, J., Yilmaz, E., & Brouwer, A.-M. (2026). Local Geometric
+- NAT 2026: Licona-Muñoz, R., Guetschel, P., Bruin, J., Yilmaz, E., & Brouwer, A.-M. (2026). Local Geometric
   Consistency for Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proceedings of the Fifth
   Neuroadaptive Technology Conference (NAT'26)* (pp. 88–91). BTU open. DOI of the proceedings volume:
   https://doi.org/10.26127/BTUOPEN-7514.
