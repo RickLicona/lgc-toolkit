@@ -9,6 +9,10 @@ repeat across subjects); ``label`` is the condition, one integer per segment wit
 the channel columns are numeric EEG amplitudes in consistent units. The rows of each segment are contiguous and every
 subject occupies one contiguous run. ``--fs`` must be the real sampling rate of the file: it does not resample.
 
+Optional column ``session``: with several sessions per participant, segments are identified by (session, segment) and
+each session is re-centred on its own (``domain_ids``) while the folds stay leave-one-SUBJECT-out. Only the
+``unlabelled`` route accepts sessions; the calibrated routes stop with an error before any feature is computed.
+
 What belongs to this example and what to the package:
 
 - example (this file): ``make_synthetic_csv``, ``prepare`` (input checks, then per segment: band-pass, sliding
@@ -19,18 +23,20 @@ What belongs to this example and what to the package:
 Routes:
 
 - ``unlabelled``: each participant in turn is the target; its covariances, without labels, enter the re-centring of
-  RCT + MDM and all its windows are predicted and scored.
+  RCT + MDM (RCT -> UDN -> MDM with ``--udn``) and all its windows are predicted and scored.
 - ``acquisition-order``: TSA-LR; the first ``--calibration-segments`` segments of each target, in the order they
   appear in the file (acquisition order), calibrate with labels; the rest are the held-out test.
 - ``stratified``: TSA-LR; about 25 % of the segments of each target go to test, stratified by class, seed 20261012.
 
+With ``--udn`` the TSA-LR routes run UDN -> TSA -> LR.
+
 Symmetric LGC is applied to whole segments; since the partition is constant inside every segment, this equals
 applying it to the calibration and test parts separately. Random LGC needs that separation explicitly
-(``target_covs``; see ``team_metrics_calibrated_tsa.py``).
+(``target_covs``; see ``team_metrics_tsa_lr_calibrated.py``).
 
     python examples/csv_quickstart.py --make-synthetic eeg_dataset.csv
     python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128
-    python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128 --route stratified
+    python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128 --route stratified --udn
 """
 import argparse
 
@@ -43,6 +49,7 @@ from lgctk.preprocessing import bandpass, lw_covariances, sliding_windows
 
 KEYS = ["subject", "segment", "label"]
 ROUTES = ["unlabelled", "acquisition-order", "stratified"]
+SESSION = "session"
 
 
 def make_synthetic_csv(path, n_subjects=3, n_segments=8, segment_sec=30, fs=128, seed=0):
@@ -80,10 +87,13 @@ def _check_input(data, channels, fs, band):
         raise ValueError("labels must be integers (e.g. 0/1)")
     if not 0 < band[0] < band[1] < fs / 2:
         raise ValueError(f"band {band} Hz must lie between 0 and the Nyquist frequency {fs / 2} Hz")
-    key = list(zip(data["subject"], data["segment"]))
+    if SESSION in data.columns and data[SESSION].isna().any():
+        raise ValueError(f"column {SESSION!r} has missing values")
+    key = list(zip(data["subject"], data["segment"], data[SESSION] if SESSION in data.columns else data["segment"]))
     starts = [i for i in range(len(key)) if i == 0 or key[i] != key[i - 1]]
     if len({key[i] for i in starts}) != len(starts):
-        raise ValueError("the rows of each (subject, segment) must be contiguous")
+        unit = "(subject, session, segment)" if SESSION in data.columns else "(subject, segment)"
+        raise ValueError(f"the rows of each {unit} must be contiguous")
     subj = data["subject"].to_numpy()
     subject_starts = np.flatnonzero(np.r_[True, subj[1:] != subj[:-1]])
     if len(set(subj[subject_starts].tolist())) != len(subject_starts):
@@ -93,10 +103,14 @@ def _check_input(data, channels, fs, band):
 def prepare(data, channels, fs, band=(8, 13), window_sec=4, step_sec=2, half_window=10):
     """Per segment: band-pass, sliding windows, Ledoit-Wolf covariances; then symmetric LGC.
 
-    Returns ``X`` (LGC covariances), ``meta`` (one row per window: subject, segment, position, label, in data order)
-    and ``window_ids`` (unique integers). Labels are carried along for the evaluator; LGC does not use them.
+    Returns ``X`` (LGC covariances), ``meta`` (one row per window: subject, segment, position, label and, with a
+    ``session`` column, session and domain; in data order) and ``window_ids`` (unique integers). With sessions, the
+    segment identifier becomes "session/segment", unique within the subject. Labels are carried along for the
+    evaluator; LGC does not use them.
     """
     _check_input(data, channels, fs, band)
+    if SESSION in data.columns:
+        data = data.assign(segment=data[SESSION].astype(str) + "/" + data["segment"].astype(str))
     covariances, metadata = [], []
     for (subject, segment), rows in data.groupby(["subject", "segment"], sort=False):
         if rows["label"].nunique() != 1:
@@ -110,9 +124,14 @@ def prepare(data, channels, fs, band=(8, 13), window_sec=4, step_sec=2, half_win
             raise ValueError(f"segment {(subject, segment)}: {err}") from None
         covariances.append(lw_covariances(windows))
         label = int(rows["label"].iloc[0])
-        metadata.extend((subject, segment, position, label) for position in range(len(windows)))
+        session = rows[SESSION].iloc[0] if SESSION in rows.columns else None
+        metadata.extend((subject, segment, position, label, session) for position in range(len(windows)))
     covs = np.concatenate(covariances)
-    meta = pd.DataFrame(metadata, columns=["subject", "segment", "position", "label"])
+    meta = pd.DataFrame(metadata, columns=["subject", "segment", "position", "label", SESSION])
+    if SESSION in data.columns:
+        meta["domain"] = meta["subject"].astype(str) + "|" + meta[SESSION].astype(str)
+    else:
+        meta = meta.drop(columns=SESSION)
     window_ids = np.arange(len(meta))
     X = lgc_symmetric(covs, meta["subject"].to_numpy(), meta["segment"].to_numpy(), meta["position"].to_numpy(),
                       half_window=half_window)
@@ -157,15 +176,26 @@ def partition_stratified(meta, test_size=0.25, seed=20261012):
     return _per_window(meta, assignment)
 
 
-def run(X, meta, window_ids, route, n_calibration=6):
+def check_route(data, route):
+    """Sessions are supported by the unlabelled route only: stop before computing any feature."""
+    if SESSION in data.columns and route != "unlabelled":
+        raise ValueError(f"route {route!r} does not support a {SESSION!r} column (several sessions per participant); "
+                         "use --route unlabelled, or drop the column if each participant has one session")
+
+
+def run(X, meta, window_ids, route, n_calibration=6, udn=False):
     subjects, labels = meta["subject"].to_numpy(), meta["label"].to_numpy()
     if route == "unlabelled":
-        return loso_unlabelled_target(X, subjects, labels, RCTMDM(), window_ids=window_ids)
+        domains = meta["domain"].to_numpy() if "domain" in meta.columns else None
+        return loso_unlabelled_target(X, subjects, labels, RCTMDM(udn=udn), window_ids=window_ids, domain_ids=domains,
+                                      segment_ids=meta["segment"].to_numpy() if domains is not None else None)
+    if "domain" in meta.columns:
+        raise ValueError(f"route {route!r} does not support several sessions per participant")
     if route == "acquisition-order":
         partition = partition_by_acquisition_order(meta, n_calibration)
     else:
         partition = partition_stratified(meta)
-    return loso_calibrated(X, subjects, labels, partition, TSALR(), segment_ids=meta["segment"].to_numpy(),
+    return loso_calibrated(X, subjects, labels, partition, TSALR(udn=udn), segment_ids=meta["segment"].to_numpy(),
                            window_index=meta["position"].to_numpy(), window_ids=window_ids)
 
 
@@ -182,6 +212,8 @@ def main():
     ap.add_argument("--half-window", type=int, default=10, help="symmetric LGC radius K, in windows")
     ap.add_argument("--route", choices=ROUTES + ["all"], default="all")
     ap.add_argument("--calibration-segments", type=int, default=6, help="acquisition-order route only")
+    ap.add_argument("--udn", action="store_true", help="unit-determinant normalisation (RCT -> UDN -> MDM; "
+                                                       "UDN -> TSA -> LR)")
     a = ap.parse_args()
 
     if a.make_synthetic:
@@ -190,13 +222,19 @@ def main():
         return
     if not a.channels or a.fs is None:
         ap.error("--data needs --channels and --fs")
-    X, meta, window_ids = prepare(pd.read_csv(a.data), a.channels, a.fs, tuple(a.band), a.window_sec, a.step_sec,
-                                  a.half_window)
+    data = pd.read_csv(a.data)
+    routes = ROUTES if a.route == "all" else [a.route]
+    for route in routes:
+        try:
+            check_route(data, route)
+        except ValueError as err:
+            ap.error(str(err))
+    X, meta, window_ids = prepare(data, a.channels, a.fs, tuple(a.band), a.window_sec, a.step_sec, a.half_window)
     print(f"{len(meta)} windows, {meta['subject'].nunique()} subjects")
-    for route in ROUTES if a.route == "all" else [a.route]:
-        res = run(X, meta, window_ids, route, a.calibration_segments)
-        print(f"{route}: mean accuracy {res.mean_accuracy:.1%} over {len(res.per_subject)} targets, "
-              f"{len(res.y_true)} windows scored")
+    for route in routes:
+        res = run(X, meta, window_ids, route, a.calibration_segments, udn=a.udn)
+        print(f"{route}: mean accuracy {res.mean_accuracy:.1%}, mean balanced accuracy "
+              f"{res.mean_balanced_accuracy:.1%} over {len(res.per_subject)} targets, {len(res.y_true)} windows scored")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,8 @@
-"""Team Metrics loading and feature extraction shared by examples 1 and 2 (not part of the package API).
+"""Team Metrics: how to use the optional preprocessing utilities of lgctk (not part of the package API).
+
+Shows ``lgctk.preprocessing`` on a real recording layout: per RECORDED block, ``bandpass`` (zero-phase Butterworth),
+``sliding_windows`` and ``lw_covariances`` (Ledoit-Wolf), applied one block at a time so that no filter transient and
+no window crosses a block. Shared by the two Team Metrics examples.
 
 Team Metrics is a PRIVATE dataset: it is not distributed and these examples only run with authorised access. Expected
 input: one CSV with one row per sample (128 Hz) and the columns

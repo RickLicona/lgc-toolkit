@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
 
 
 def previous_loop(df, band, io):
-    """The previous extraction of examples/_team_metrics_io.features, copied literally."""
+    """The previous extraction of examples/_team_metrics_io.features (renamed _team_metrics_preprocessing in v0.2),
+    copied literally."""
     from lgctk.preprocessing import bandpass, lw_covariances
     lo, hi = io.BANDS[band]
     win, step = io.WINDOW_SEC * io.FS, io.STEP_SEC * io.FS
@@ -36,7 +37,7 @@ def previous_loop(df, band, io):
 @unittest.skipIf(pd is None, "pandas not installed")
 class TestTeamMetricsExampleExtraction(unittest.TestCase):
     def test_same_windows_starts_and_covariances(self):
-        import _team_metrics_io as io
+        import _team_metrics_preprocessing as io
         rng = np.random.default_rng(5)
         frames = []
         for s in (6, 8):
