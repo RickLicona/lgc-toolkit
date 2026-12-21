@@ -21,9 +21,13 @@ FIT_ORDERS = ("sources_then_target", "as_given")
 class LOSOResult:
     """Per-window predictions (aligned with ``window_ids``) and scores.
 
-    ``per_subject`` scores all predicted windows of each target subject together. ``domain_ids`` (aligned with the
-    predictions) and ``per_domain`` (one score per target domain) are filled by :func:`loso_unlabelled_target`; with
-    one domain per subject they repeat the subject.
+    ``per_subject`` scores all predicted windows of each target subject together; ``per_domain`` scores each target
+    domain (e.g. session) separately, and ``domain_ids`` gives the domain of each prediction. With one domain per
+    subject (always the case in :func:`loso_calibrated`) both repeat the subject. Every score holds accuracy, balanced
+    accuracy, macro F1 and, per class, its support, correct predictions and recall (see :func:`score`).
+
+    Group summaries over seeds, sessions and subjects (e.g. averaging seeds within a session, then sessions within a
+    subject) are left to the caller, who decides the hierarchy.
     """
 
     window_ids: np.ndarray
@@ -38,6 +42,14 @@ class LOSOResult:
     def mean_accuracy(self):
         return float(np.mean([r["accuracy"] for r in self.per_subject]))
 
+    @property
+    def mean_balanced_accuracy(self):
+        """Mean over target subjects of their balanced accuracy (all windows of a subject scored together).
+
+        NaN if the balanced accuracy of any subject is NaN (no subject is silently left out).
+        """
+        return float(np.mean([r["balanced_accuracy"] for r in self.per_subject]))
+
 
 @dataclass
 class CalibratedLOSOResult(LOSOResult):
@@ -46,7 +58,14 @@ class CalibratedLOSOResult(LOSOResult):
     calibration_window_ids: dict = field(default_factory=dict)
 
 
-def score(y_true, y_pred):
+def score(y_true, y_pred, classes=None):
+    """Scores of one group of windows (a subject or a domain).
+
+    ``accuracy``, ``balanced_accuracy`` and ``f1_macro`` as in v0.1 (balanced accuracy and macro F1 are NaN when the
+    group holds a single true class). Per class, in the order of ``classes`` (default: the classes present in
+    ``y_true``): ``support`` (true windows of the class), ``correct`` (of those, correctly predicted) and ``recall``
+    (``correct / support``; NaN when the support is 0, never 0).
+    """
     y_true, y_pred = np.asarray(y_true).astype(int), np.asarray(y_pred).astype(int)
     out = dict(n=len(y_true), hits=int((y_true == y_pred).sum()), accuracy=float(np.mean(y_true == y_pred)))
     if len(np.unique(y_true)) > 1:
@@ -54,6 +73,11 @@ def score(y_true, y_pred):
         out["f1_macro"] = float(f1_score(y_true, y_pred, average="macro"))
     else:
         out["balanced_accuracy"] = out["f1_macro"] = float("nan")
+    classes = np.unique(y_true) if classes is None else np.asarray(classes).astype(int)
+    support = {int(c): int((y_true == c).sum()) for c in classes}
+    correct = {int(c): int(((y_true == c) & (y_pred == c)).sum()) for c in classes}
+    out["support"], out["correct"] = support, correct
+    out["recall"] = {c: (correct[c] / support[c] if support[c] else float("nan")) for c in support}
     return out
 
 
@@ -114,6 +138,7 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
     if domain_ids is not None and len(set(targets)) != len(targets):
         raise ValueError("targets contains duplicates")
 
+    classes = np.unique(labels)                                # fixed class order for per-class scores
     rows_ids, rows_subj, rows_dom, rows_true, rows_pred, per_subject, per_domain = [], [], [], [], [], [], []
     for t in targets:
         is_p = subject_ids == t
@@ -134,7 +159,7 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
             if len(y_hat) != len(tgt_rows):
                 raise RuntimeError(f"pipeline returned {len(y_hat)} predictions for {len(tgt_rows)} target windows")
             y_true = labels[tgt_rows]                         # evaluator only
-            per_domain.append(dict(target=t, domain=d, **score(y_true, y_hat)))
+            per_domain.append(dict(target=t, domain=d, **score(y_true, y_hat, classes)))
             subj_true.append(y_true)
             subj_pred.append(y_hat)
             rows_ids.append(window_ids[tgt_rows])
@@ -142,7 +167,7 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
             rows_dom.append(domains[tgt_rows])
             rows_true.append(y_true)
             rows_pred.append(y_hat)
-        per_subject.append(dict(target=t, **score(np.concatenate(subj_true), np.concatenate(subj_pred))))
+        per_subject.append(dict(target=t, **score(np.concatenate(subj_true), np.concatenate(subj_pred), classes)))
     return LOSOResult(window_ids=np.concatenate(rows_ids), subject_ids=np.concatenate(rows_subj),
                       y_true=np.concatenate(rows_true), y_pred=np.concatenate(rows_pred), per_subject=per_subject,
                       domain_ids=np.concatenate(rows_dom), per_domain=per_domain)
@@ -199,7 +224,8 @@ def loso_calibrated(covs, subject_ids, labels, partition, pipeline, *, segment_i
         if target_covs.shape != covs.shape:
             raise ValueError(f"target_covs has shape {target_covs.shape}, expected {covs.shape}")
 
-    rows_ids, rows_subj, rows_true, rows_pred, per_subject, cal_ids = [], [], [], [], [], {}
+    classes = np.unique(labels)                                # fixed class order for per-class scores
+    rows_ids, rows_subj, rows_true, rows_pred, per_subject, per_domain, cal_ids = [], [], [], [], [], [], {}
     for t in targets:
         is_t = subject_ids == t
         src = ~is_t
@@ -212,7 +238,9 @@ def loso_calibrated(covs, subject_ids, labels, partition, pipeline, *, segment_i
         if len(y_hat) != int(test.sum()):
             raise RuntimeError(f"pipeline returned {len(y_hat)} predictions for {int(test.sum())} test windows")
         y_true = labels[test]                                 # evaluator only
-        per_subject.append(dict(target=t, n_calibration=int(cal.sum()), **score(y_true, y_hat)))
+        scores = score(y_true, y_hat, classes)
+        per_subject.append(dict(target=t, n_calibration=int(cal.sum()), **scores))
+        per_domain.append(dict(target=t, domain=t, n_calibration=int(cal.sum()), **scores))
         cal_ids[t] = window_ids[cal]
         rows_ids.append(window_ids[test])
         rows_subj.append(subject_ids[test])
@@ -220,4 +248,5 @@ def loso_calibrated(covs, subject_ids, labels, partition, pipeline, *, segment_i
         rows_pred.append(y_hat)
     return CalibratedLOSOResult(window_ids=np.concatenate(rows_ids), subject_ids=np.concatenate(rows_subj),
                                 y_true=np.concatenate(rows_true), y_pred=np.concatenate(rows_pred),
-                                per_subject=per_subject, calibration_window_ids=cal_ids)
+                                per_subject=per_subject, calibration_window_ids=cal_ids,
+                                domain_ids=np.concatenate(rows_subj), per_domain=per_domain)
