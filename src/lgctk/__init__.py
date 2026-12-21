@@ -9,7 +9,7 @@ Public API (v0.1). Three combinable pieces -- LGC (optional) -> alignment -> cla
 - :func:`lgctk.evaluation.loso_unlabelled_target`, :func:`lgctk.evaluation.loso_calibrated` -- leave-one-subject-out
   evaluators; the only components that see evaluation labels (label firewall).
 - :func:`lgctk.normalisation.unit_determinant` -- unit-determinant normalisation (UDN) of SPD matrices.
-- :mod:`lgctk.validation` -- metadata and calibration/test partition checks.
+- :mod:`lgctk.validation` -- metadata, alignment-domain and calibration/test partition checks.
 - :mod:`lgctk.preprocessing` -- band-pass filtering, sliding windows and Ledoit-Wolf covariances.
 - :mod:`lgctk.leakage` -- helpers for the evaluation-label invariance test.
 """
@@ -17,7 +17,7 @@ from .evaluation import CalibratedLOSOResult, LOSOResult, loso_calibrated, loso_
 from .lgc import lgc_random, lgc_symmetric, random_neighbourhoods, symmetric_neighbourhoods
 from .normalisation import NormalisationError, unit_determinant
 from .pipelines import RCTMDM, TSALR
-from .validation import MetadataError, check_partition, segment_runs
+from .validation import MetadataError, check_domains, check_partition, segment_runs
 
 __version__ = "0.1.0"
 
@@ -28,6 +28,7 @@ __all__ = [
     "NormalisationError",
     "RCTMDM",
     "TSALR",
+    "check_domains",
     "check_partition",
     "lgc_random",
     "lgc_symmetric",

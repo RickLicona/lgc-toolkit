@@ -12,20 +12,27 @@ from dataclasses import dataclass, field
 import numpy as np
 from sklearn.metrics import balanced_accuracy_score, f1_score
 
-from .validation import check_covariances, check_partition
+from .validation import check_covariances, check_domains, check_partition
 
 FIT_ORDERS = ("sources_then_target", "as_given")
 
 
 @dataclass
 class LOSOResult:
-    """Per-window predictions (aligned with ``window_ids``) and per-subject scores."""
+    """Per-window predictions (aligned with ``window_ids``) and scores.
+
+    ``per_subject`` scores all predicted windows of each target subject together. ``domain_ids`` (aligned with the
+    predictions) and ``per_domain`` (one score per target domain) are filled by :func:`loso_unlabelled_target`; with
+    one domain per subject they repeat the subject.
+    """
 
     window_ids: np.ndarray
     subject_ids: np.ndarray
     y_true: np.ndarray
     y_pred: np.ndarray
     per_subject: list = field(default_factory=list)
+    domain_ids: np.ndarray = None
+    per_domain: list = field(default_factory=list)
 
     @property
     def mean_accuracy(self):
@@ -51,7 +58,7 @@ def score(y_true, y_pred):
 
 
 def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, targets=None,
-                           fit_order="sources_then_target"):
+                           fit_order="sources_then_target", domain_ids=None, segment_ids=None):
     """Leave-one-subject-out evaluation, target unlabelled.
 
     Parameters
@@ -59,7 +66,7 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
     covs : ndarray, shape (n_windows, n_channels, n_channels)
         Window representations (e.g. after :func:`lgctk.lgc.lgc_symmetric`), subjects in contiguous runs.
     subject_ids : array-like of str, shape (n_windows,)
-        Used as domain names.
+        Subject of each window: defines the folds. Also used as domain names when ``domain_ids`` is not given.
     labels : array-like of int, shape (n_windows,)
         Evaluation labels; only source labels are passed to ``pipeline``.
     pipeline : object with ``fit_predict(X, domains, target_domain, y_source)``
@@ -68,9 +75,22 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
     targets : iterable of str, optional
         Target subjects (default: every subject, in data order).
     fit_order : {"sources_then_target", "as_given"}
-        Order in which windows enter each fit: the source subjects in data order followed by the target, or the data
-        order itself. Both are valid; they are kept because the reference producers used different orders and exact
-        floating-point parity depends on it.
+        Order in which windows enter each fit: the source windows in data order followed by the target windows, or
+        the data order itself. Both are valid; they are kept because the reference producers used different orders
+        and exact floating-point parity depends on it.
+    domain_ids : array-like, shape (n_windows,), optional
+        Alignment domain of each window, from acquisition metadata (e.g. subject x session). Each domain must belong
+        to one subject (:func:`lgctk.validation.check_domains`). For a target subject ``p``, each of its domains ``d``
+        is evaluated in turn, in order of appearance: the pipeline receives every window of the other subjects (with
+        their own domains and labels) and the windows of ``d``; the other domains of ``p`` do not enter that fit.
+        Default: one domain per subject (the v0.1 behaviour).
+    segment_ids : array-like, shape (n_windows,), optional
+        Only used with ``domain_ids``, to check that no (subject, segment) crosses domains.
+
+    Returns
+    -------
+    LOSOResult
+        Predictions of the target windows, grouped by target subject and, within it, by domain.
     """
     if fit_order not in FIT_ORDERS:
         raise ValueError(f"fit_order must be one of {FIT_ORDERS}")
@@ -83,32 +103,49 @@ def loso_unlabelled_target(covs, subject_ids, labels, pipeline, *, window_ids, t
         raise ValueError("covs, subject_ids, labels and window_ids differ in length")
     if len(np.unique(window_ids)) != n:
         raise ValueError("window_ids must be unique")
+    if domain_ids is None:
+        if segment_ids is not None:
+            raise ValueError("segment_ids is only used together with domain_ids")
+        domains = subject_ids
+    else:
+        domains = check_domains(subject_ids, domain_ids, segment_ids)
     order_subjects = list(dict.fromkeys(subject_ids.tolist()))
     targets = order_subjects if targets is None else [str(t) for t in targets]
+    if domain_ids is not None and len(set(targets)) != len(targets):
+        raise ValueError("targets contains duplicates")
 
-    rows_ids, rows_subj, rows_true, rows_pred, per_subject = [], [], [], [], []
+    rows_ids, rows_subj, rows_dom, rows_true, rows_pred, per_subject, per_domain = [], [], [], [], [], [], []
     for t in targets:
-        is_t = subject_ids == t
-        if not is_t.any():
+        is_p = subject_ids == t
+        if not is_p.any():
             raise ValueError(f"target {t!r} has no windows")
-        if fit_order == "sources_then_target":
-            order = np.r_[np.flatnonzero(~is_t), np.flatnonzero(is_t)]
-        else:
-            order = np.arange(n)
-        src_in_order = ~is_t[order]
-        y_source = labels[order][src_in_order]                # source labels only (label firewall)
-        y_hat = np.asarray(pipeline.fit_predict(covs[order], subject_ids[order], t, y_source)).astype(int)
-        tgt_rows = order[~src_in_order]                       # target rows, in the order the pipeline saw them
-        if len(y_hat) != len(tgt_rows):
-            raise RuntimeError(f"pipeline returned {len(y_hat)} predictions for {len(tgt_rows)} target windows")
-        y_true = labels[tgt_rows]                             # evaluator only
-        per_subject.append(dict(target=t, **score(y_true, y_hat)))
-        rows_ids.append(window_ids[tgt_rows])
-        rows_subj.append(subject_ids[tgt_rows])
-        rows_true.append(y_true)
-        rows_pred.append(y_hat)
+        subj_true, subj_pred = [], []
+        for d in dict.fromkeys(domains[is_p].tolist()):
+            sub = np.flatnonzero(~is_p | (domains == d))     # other subjects + this domain of the target
+            is_t = domains[sub] == d
+            if fit_order == "sources_then_target":
+                order = sub[np.r_[np.flatnonzero(~is_t), np.flatnonzero(is_t)]]
+            else:
+                order = sub
+            src_in_order = domains[order] != d
+            y_source = labels[order][src_in_order]            # source labels only (label firewall)
+            y_hat = np.asarray(pipeline.fit_predict(covs[order], domains[order], d, y_source)).astype(int)
+            tgt_rows = order[~src_in_order]                   # target rows, in the order the pipeline saw them
+            if len(y_hat) != len(tgt_rows):
+                raise RuntimeError(f"pipeline returned {len(y_hat)} predictions for {len(tgt_rows)} target windows")
+            y_true = labels[tgt_rows]                         # evaluator only
+            per_domain.append(dict(target=t, domain=d, **score(y_true, y_hat)))
+            subj_true.append(y_true)
+            subj_pred.append(y_hat)
+            rows_ids.append(window_ids[tgt_rows])
+            rows_subj.append(subject_ids[tgt_rows])
+            rows_dom.append(domains[tgt_rows])
+            rows_true.append(y_true)
+            rows_pred.append(y_hat)
+        per_subject.append(dict(target=t, **score(np.concatenate(subj_true), np.concatenate(subj_pred))))
     return LOSOResult(window_ids=np.concatenate(rows_ids), subject_ids=np.concatenate(rows_subj),
-                      y_true=np.concatenate(rows_true), y_pred=np.concatenate(rows_pred), per_subject=per_subject)
+                      y_true=np.concatenate(rows_true), y_pred=np.concatenate(rows_pred), per_subject=per_subject,
+                      domain_ids=np.concatenate(rows_dom), per_domain=per_domain)
 
 
 def loso_calibrated(covs, subject_ids, labels, partition, pipeline, *, segment_ids, window_index, window_ids,

@@ -70,6 +70,39 @@ def segment_runs(subject_ids, segment_ids, window_index):
     return runs
 
 
+def check_domains(subject_ids, domain_ids, segment_ids=None):
+    """Validate alignment domains (e.g. subject x session) and return them as an array of str.
+
+    Leave-one-subject-out folds remain defined by ``subject_ids``; ``domain_ids`` only says which windows are aligned
+    together. Every domain must belong to a single subject, so that no domain of the target can appear among the
+    sources. Domains come from acquisition metadata (e.g. the recording session), never from labels. If
+    ``segment_ids`` is given, every (subject, segment) must lie inside a single domain: with several sessions, use
+    segment identifiers that are unique within the subject (e.g. session and block together).
+    """
+    subject_ids = np.asarray(subject_ids)
+    n = len(subject_ids)
+    raw = _as_1d("domain_ids", domain_ids, n)
+    domains = raw.astype(str)
+    if len(set(raw.tolist())) != len(set(domains.tolist())):
+        raise MetadataError("domain_ids: distinct values become equal when converted to str")
+    if any(d == "" for d in domains.tolist()):
+        raise MetadataError("domain_ids contains empty names")
+    if any("/" in d for d in set(domains.tolist())):
+        raise MetadataError("domain names must not contain '/'")
+    subjects = subject_ids.astype(str)
+    owners = {}
+    for d, s in zip(domains.tolist(), subjects.tolist()):
+        if owners.setdefault(d, s) != s:
+            raise MetadataError(f"domain {d!r} belongs to more than one subject ({owners[d]!r}, {s!r})")
+    if segment_ids is not None:
+        segments = _as_1d("segment_ids", segment_ids, n).astype(str)
+        seen = {}
+        for s, g, d in zip(subjects.tolist(), segments.tolist(), domains.tolist()):
+            if seen.setdefault((s, g), d) != d:
+                raise MetadataError(f"segment {g!r} of subject {s!r} crosses domains ({seen[(s, g)]!r}, {d!r})")
+    return domains
+
+
 def check_covariances(covs):
     covs = np.asarray(covs)
     if covs.ndim != 3 or covs.shape[1] != covs.shape[2]:
