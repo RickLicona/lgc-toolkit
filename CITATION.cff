@@ -5,8 +5,9 @@ title: "lgc-toolkit: Local Geometric Consistency for cross-subject EEG transfer 
 abstract: >-
   A Python implementation of Local Geometric Consistency (LGC) for cross-subject EEG classification. LGC aggregates
   neighbouring covariance matrices through Riemannian averaging within recording segments; the toolkit provides
-  symmetric and random neighbourhoods, RCT + MDM with an unlabelled target, calibrated TSA with logistic regression,
-  and leave-one-subject-out evaluators that alone hold the evaluation labels.
+  symmetric and random neighbourhoods, unit-determinant normalisation (UDN), RCT + MDM with an unlabelled target
+  (optionally one alignment domain per session), calibrated TSA with logistic regression, and leave-one-subject-out
+  evaluators that alone hold the evaluation labels.
 authors:
   - family-names: "Licona Muñoz"
     given-names: "Ricardo"
@@ -18,7 +19,7 @@ authors:
     given-names: "Efecan"
   - family-names: "Brouwer"
     given-names: "Anne-Marie"
-version: "0.1.0"
+version: "0.2.0.dev0"
 doi: "10.5281/zenodo.23522859"
 license: MIT
 repository-code: "https://github.com/RickLicona/lgc-toolkit"

@@ -3,13 +3,21 @@
 Corrections of results obtained with the earlier implementation, `lgc-rct`. Updating this repository does not amend
 the published proceedings.
 
+Publications concerned:
+- NAT 2026: Licona Muñoz, R., Guetschel, P., Bruin, J., Yilmaz, E., & Brouwer, A.-M. (2026). Local Geometric
+  Consistency for Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proceedings of the Fifth
+  Neuroadaptive Technology Conference (NAT'26)* (pp. 88–91). BTU open. DOI of the proceedings volume:
+  https://doi.org/10.26127/BTUOPEN-7514.
+- IEEE MetroXRAINE 2026: Licona Muñoz, R., & Guetschel, P. (2026). Cross-Subject EEG Emotion Classification Using
+  Local Geometric Consistency and Riemannian Transfer Learning. Accepted for publication.
+
 ## What went wrong
 Two independent routes allowed evaluation-target labels to influence the original pipelines of `lgc-rct`:
 
 1. **FgMDM and sample weights (L1).** In the transductive RCT/FgMDM and LGC-RCT/FgMDM evaluations, assigning zero
    target sample weights did not exclude target labels from FgMDM's internal discriminant fitting step (FGDA uses a
    linear discriminant analysis that does not receive the sample weights) in the implementation used.
-2. **Label-inferred segment boundaries (L2).** The DEAP LGC evaluation inferred smoothing-segment boundaries from the
+2. **Label-inferred segment boundaries (L2).** The DEAP LGC evaluation inferred LGC segment boundaries from the
    true target labels (`infer_blocks_from_labels`), allowing those labels to influence the covariance representation
    before classification. The function is generic: any caller using that route would be affected.
 
@@ -26,6 +34,17 @@ fitting are outside these two mechanisms. The relative contributions of the two 
 | IEEE MetroXRAINE 2026 | RCT, valence / arousal | 64.74 / 62.17 | 54.19 / 50.53 | L1 |
 
 Other papers are not covered by this table.
+
+## Filter settings of the Team Metrics evaluations (NAT 2026)
+Two further differences concern the band-pass filter. They are independent of L1 and L2 and of each other.
+
+1. **Sampling rate of the filter.** In the published run the band-pass filter was designed with a default sampling
+   rate of 256 Hz while the signals were sampled at 128 Hz, which halves the design frequencies (for example, the
+   alpha band 8–13 Hz was designed as 4–6.5 Hz; design frequencies, not measured −3 dB cut-offs). The corrected results
+   use 128 Hz. This is why the change of the Team Metrics figures is not attributable to L1 alone.
+2. **Bands stated in the text.** The NAT 2026 abstract states alpha 8–12 Hz and theta 4–8 Hz; the implementation, in
+   the published and in the corrected runs, uses band edges of 8–13 Hz (alpha) and 4–7 Hz (theta). The corrected
+   figures above use the implemented bands.
 
 ## How the corrected pipelines are protected
 - MDM (which honours sample weights) replaces FgMDM; segments come from recording/trial metadata only.

@@ -39,16 +39,58 @@ enter the call (see [REPRODUCIBILITY.md](REPRODUCIBILITY.md)).
 - **Offline.** Neighbourhoods may include future windows.
 - **Order-preserving.** Output row $i$ corresponds to input row $i$; data are validated, never reordered.
 
+## Unit-determinant normalisation (UDN)
+For an $n \times n$ SPD matrix $C$,
+
+$$N(C) = \frac{C}{\det(C)^{1/n}}, \qquad \det N(C) = 1,$$
+
+computed as $C / \exp(\log\det(C) / n)$ with `numpy.linalg.slogdet`, so that large or small determinants do not
+overflow (`lgctk.normalisation.unit_determinant`). $N(C)$ is the positive multiple of $C$ with unit determinant: it
+keeps the eigenvectors and the ratios between eigenvalues and removes the overall scale (the mean log-eigenvalue). It
+does not preserve the trace, and it is not an isometry of the affine-invariant metric: the squared distance between
+two matrices loses its component along the identity, $(\log\det(A^{-1}B))^2 / n$.
+
+- **No labels, no fitted state.** Each matrix is transformed on its own.
+- **Input checks.** Real, finite, non-empty stacks of square matrices; symmetry within a tolerance (largest
+  $|C - C^\top|$ at most $10^{-6} \max(1, \max|C|)$); positive definiteness on the eigenvalues (a positive determinant
+  does not prove it). Nothing is regularised, clipped or symmetrised. Output check: $|\log\det N(C)| \le 10^{-8}$;
+  a valid but very ill-conditioned matrix can fail it (`NormalisationError`).
+
 ## Alignment and classifiers
+Notation: $C_i$ is the covariance of window $i$, $\bar C_i$ after LGC (or $\bar C_i = C_i$ without LGC), $\hat C_i$
+after re-centring, and $N(\cdot)$ is UDN.
+
 ### RCT + MDM (`RCTMDM`)
+Each domain $d$ (by default each subject; with `domain_ids`, e.g. each subject x session) is re-centred at its own
+Riemannian (AIRM) mean $M_d$ of the matrices $\bar C_i$ of that domain:
+
+$$\hat C_i = M_d^{-1/2}\, \bar C_i\, M_d^{-1/2}.$$
+
+This is a congruence: distances between matrices of the same domain are preserved. MDM is fitted on the re-centred
+source windows: one log-Euclidean mean per class, $\mu_k = \exp\big(\tfrac{1}{|S_k|}\sum_{i \in S_k} \log \hat C_i\big)$;
+a window is assigned to the class of the nearest $\mu_k$ in the affine-invariant Riemannian distance.
+
 ```
-[LGC] ──► RCT: every subject re-centred to its own Riemannian mean   (TLCenter; target covariances without labels)
+[LGC] ──► RCT: every domain re-centred to its own Riemannian mean    (TLCenter; target covariances without labels)
+      ──► [UDN: N(Ĉ_i), sources and target]                         (udn=True; no fitted state)
       ──► MDM fitted on the source subjects                         (log-Euclidean mean, Riemannian distance)
       ──► predict every target window ──► scoring by the evaluator only
 ```
+With UDN, the class means of MDM are log-Euclidean means of unit-determinant matrices and therefore also have unit
+determinant.
+
+**Order of UDN and RCT.** In exact arithmetic, unit-determinant normalisation before or after Riemannian re-centring
+gives the same matrices when the AIRM centre is recomputed from the same data and weights. Finite-precision
+calculations and iterative stopping can produce different numerical results. The RCT pipeline therefore preserves the
+reference order, RCT → UDN → MDM. This identity does not permit approximate agreement of predicted labels in the
+parity checks. (In the synthetic check of the test suite, the two orders differ by about $10^{-13}$ with a converged
+mean, about $10^{-10}$ with the iterative mean of `TLCenter` in float64, and about $10^{-7}$ with float32
+covariances; these magnitudes describe that fixture, not general bounds.)
+
 ### TSA-LR (`TSALR`)
 ```
-[LGC] ──► tangent space at the Riemannian mean of the fit set        (TangentSpace)
+[LGC] ──► [UDN: N(C̄_i), sources, calibration and test]             (udn=True; no fitted state)
+      ──► tangent space at the Riemannian mean of the fit set        (TangentSpace)
       ──► per-domain centring and scaling (dispersion 1)             (TLCenter, TLScale)
       ──► rotation of the sources towards the target                 (TLRotate; uses the class means of the
                                                                        labelled target calibration)
@@ -56,8 +98,9 @@ enter the call (see [REPRODUCIBILITY.md](REPRODUCIBILITY.md)).
       ──► predict the target test windows ──► scoring by the evaluator only
 ```
 Every fitted stage receives the sources and the target calibration windows only; the test covariances are used only
-in prediction. The TSA paper (Bleuzé et al., 2022) uses an SVM; this implementation uses logistic regression and is
-called TSA-LR.
+in prediction (with UDN they are normalised matrix by matrix, which is not a fit). TSA is not invariant to the scale
+removed by UDN, so UDN can only precede it. The TSA paper (Bleuzé et al., 2022) uses an SVM; this implementation uses
+logistic regression and is called TSA-LR.
 
 See [PROTOCOLS.md](PROTOCOLS.md) for what each stage may access.
 
@@ -93,4 +136,6 @@ gains across subjects do not imply benefit for every subject. In block-structure
 protocol information (see [PROTOCOLS.md](PROTOCOLS.md#limitations)).
 
 ## Not in this release
-Past-only (causal) neighbourhoods, other means, and RCT + MDM with a labelled target calibration.
+Past-only (causal) neighbourhoods, other means, RCT + MDM with a labelled target calibration, several domains per
+subject in the calibrated evaluator (TSA-LR with several sessions per participant), and cross-session evaluation
+(training and testing on different sessions of the same participant).

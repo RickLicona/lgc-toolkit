@@ -15,11 +15,25 @@ use. They must be correct and independent of the labels.
 - Window identifiers are unique: across the whole dataset for `loso_unlabelled_target`, within each subject for
   `loso_calibrated`.
 
+## Domains (several sessions per participant)
+`loso_unlabelled_target` accepts `domain_ids`, from acquisition metadata (e.g. participant x session). Folds stay
+leave-one-subject-out; the domain only says which windows are re-centred together.
+- For a target participant, each of its domains is evaluated in turn: the fit receives all windows of the other
+  participants (with their own domains and labels) and the windows of that domain only. The other domains of the
+  target never enter that fit.
+- Each domain belongs to one participant; with `segment_ids`, no segment crosses domains. Identifiers are validated
+  in their original types before any conversion to text (missing or empty values, and distinct identifiers that become
+  equal as text, are rejected).
+- Domains must not be built from labels: a domain per class would make the re-centring depend on the labels (the
+  test suite includes this as a positive control).
+- The calibrated evaluator keeps one domain per participant in this release.
+
 ## Target without labels (`RCTMDM` + `loso_unlabelled_target`)
 | Stage | Source subjects | Target subject |
 |---|---|---|
 | Segmentation, covariances, LGC | signals + recorded segment IDs | signals + recorded segment IDs |
-| Re-centering (RCT, unsupervised) | covariances | covariances (no labels) |
+| Re-centring (RCT, unsupervised) | covariances | covariances of each target domain (no labels) |
+| UDN (optional, `udn=True`) | re-centred covariances, one by one | re-centred covariances, one by one (not a fit) |
 | Classifier fit (MDM) | covariances + labels | **not used for fitting** (label firewall) |
 | Prediction | — | all target windows |
 | Scoring | — | target labels, seen **only** by the evaluator |
@@ -28,6 +42,7 @@ use. They must be correct and independent of the labels.
 | Stage | Source subjects | Target calibration windows | Target test windows |
 |---|---|---|---|
 | Segmentation, covariances, LGC | whole subject | calibration part only | test part only (offline: uses test covariances of the same segment; not a fit) |
+| UDN (optional, `udn=True`) | covariances, one by one | covariances, one by one | covariances, one by one (not a fit) |
 | Tangent space, centring, scaling | covariances | covariances | **not used** |
 | Rotation (supervised) | covariances + labels | covariances + labels | **not used** |
 | Classifier fit (logistic regression) | covariances + labels | covariances + labels | **not used** |
@@ -59,10 +74,26 @@ Recommended practice, shown in the examples:
 The predictive function's guards use calibration and source labels only (every source and the calibration must have
 the same class set); test labels never accept, exclude or configure a fold.
 
+## Target without labels, separate adaptation and test parts (examples)
+The unlabelled examples of Team Metrics and DEAP also evaluate with a partition of the target into an **adaptation**
+part and a **test** part (`--evaluation adaptation-test`). The target's centre is learnt from the adaptation part
+without labels and applied to the test part, which enters no fit; MDM is fitted on the labelled sources. The
+adaptation labels are replaced by a constant placeholder before the evaluator, so no real label of that part reaches
+the pipeline. It is built from the package pieces (`RCTMDM`, `loso_calibrated`) and is not a separate class of the
+API.
+
+| Stage | Source subjects | Target adaptation windows | Target test windows |
+|---|---|---|---|
+| Re-centring (RCT, unsupervised) | covariances | covariances (no labels) | **not used** (re-centred with the adaptation centre) |
+| UDN (optional) | covariances, one by one | covariances, one by one | covariances, one by one (not a fit) |
+| Classifier fit (MDM) | covariances + labels | weight 0, placeholder label | **not used** |
+| Prediction | — | — | every test window |
+| Scoring | — | — | test labels, seen **only** by the evaluator |
+
 ## Label firewall
 The evaluation labels are not passed to the predictive functions at all; the design does not rely on sample or domain
 weights to hide them.
-- `lgc_symmetric` and `lgc_random` have no labels argument.
+- `lgc_symmetric`, `lgc_random` and `unit_determinant` have no labels argument.
 - `RCTMDM.fit_predict` receives the labels of the source windows only. Target windows get a constant placeholder with
   domain weight 0, created inside the pipeline; MDM honours the weights. FgMDM, whose discriminant step ignores the
   sample weights, is not used.
@@ -90,6 +121,10 @@ The test suite checks this: see [REPRODUCIBILITY.md](REPRODUCIBILITY.md#tests).
 | DEAP, valence and arousal | beta (15–36 Hz) | random LGC K=10 seed 42 + RCT + MDM |
 | Team Metrics, blocks 1–6 calibrate, 7–8 test | alpha | TSA-LR; symmetric LGC K=10 + TSA-LR |
 | DEAP, valence and arousal, frozen stratified split | beta (15–36 Hz) | TSA-LR; symmetric LGC K=10 + TSA-LR; random LGC K=10 seed 42 + TSA-LR |
+
+The configurations added in v0.2 (UDN; several domains per participant; random LGC with seeds 43 and 44; the
+adaptation/test evaluation; COG-BCI) are validated against their reference runs before release:
+⏳ see [VALIDATION.md](../VALIDATION.md).
 
 Evidence and scope of every row: [VALIDATION.md](../VALIDATION.md).
 

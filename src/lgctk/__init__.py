@@ -1,6 +1,6 @@
 """lgc-toolkit: contextual aggregation of EEG covariance matrices (Local Geometric Consistency, LGC).
 
-Public API (v0.1). Three combinable pieces -- LGC (optional) -> alignment -> classifier:
+Public API (v0.2). Three combinable pieces -- LGC (optional) -> alignment -> classifier:
 
 - :func:`lgctk.lgc.lgc_symmetric`, :func:`lgctk.lgc.lgc_random` -- LGC within recorded segments (mandatory
   subject/segment metadata); skip them to switch LGC off.
@@ -19,7 +19,7 @@ from .normalisation import NormalisationError, unit_determinant
 from .pipelines import RCTMDM, TSALR
 from .validation import MetadataError, check_domains, check_partition, segment_runs
 
-__version__ = "0.1.0"
+__version__ = "0.2.0.dev0"
 
 __all__ = [
     "CalibratedLOSOResult",

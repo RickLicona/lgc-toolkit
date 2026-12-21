@@ -6,13 +6,17 @@ A Python implementation of Local Geometric Consistency (LGC) for cross-subject E
 brain–computer interfaces. LGC aggregates neighbouring covariance matrices through Riemannian averaging within
 recording segments.
 
-The toolkit provides symmetric and random neighbourhoods and supports integration with the Riemannian Centering
-Transformation followed by a minimum-distance-to-mean classifier (RCT + MDM) and with calibrated Tangent Space
-Alignment followed by logistic regression (TSA-LR).
+The toolkit provides symmetric and random neighbourhoods, unit-determinant normalisation (UDN) and their integration
+with the Riemannian Centering Transformation followed by a minimum-distance-to-mean classifier (RCT + MDM) and with
+calibrated Tangent Space Alignment followed by logistic regression (TSA-LR).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23522859.svg)](https://doi.org/10.5281/zenodo.23522859)
 
-Version `0.1.0`. Distribution name `lgc-toolkit`, import name `lgctk`.
+Version `0.2.0.dev0`. Distribution name `lgc-toolkit`, import name `lgctk`.
+
+> Results published with the earlier implementation (`lgc-rct`) were affected by target-label leakage and have been
+> corrected: see [Publications and corrected results](#publications-and-corrected-results) and
+> [CORRECTIONS.md](CORRECTIONS.md).
 
 ---
 
@@ -60,15 +64,22 @@ Notation, used consistently throughout the diagram:
                              │  (N, C, C)
               ┌──────────────┴───────────────┐
               ▼                              ▼
-     UNSUPERVISED DOMAIN             SUPERVISED DOMAIN
-          ADAPTATION                    ADAPTATION
+     UNSUPERVISED DOMAIN           LABELLED-CALIBRATION
+          ADAPTATION                DOMAIN ADAPTATION
       Unlabelled target         Labelled target calibration
               │                              │
               ▼                              ▼
  ┌────────────────────────┐   ┌────────────────────────────┐
- │          RCT           │   │  Tangent Space Alignment   │
- │  Riemannian centering  │   │ Tangent-space projection,  │
- │    of each subject     │   │   centering, scaling and   │
+ │          RCT           │   │    UDN (optional)          │
+ │  Riemannian centering  │   │  Unit-determinant          │
+ │    of each domain      │   │  normalisation             │
+ └────────────────────────┘   └────────────────────────────┘
+              │                              │
+              ▼                              ▼
+ ┌────────────────────────┐   ┌────────────────────────────┐
+ │    UDN (optional)      │   │  Tangent Space Alignment   │
+ │  Unit-determinant      │   │ Tangent-space projection,  │
+ │  normalisation         │   │   centering, scaling and   │
  │                        │   │    supervised rotation     │
  └────────────────────────┘   └────────────────────────────┘
               │                              │
@@ -102,8 +113,10 @@ Notation, used consistently throughout the diagram:
 |---|---|---|---|
 | RCT + MDM | `RCTMDM` | covariances without labels (unsupervised re-centring) | `loso_unlabelled_target` |
 | LGC + RCT + MDM | `lgc_symmetric` or `lgc_random`, then `RCTMDM` | covariances without labels (unsupervised re-centring) | `loso_unlabelled_target` |
+| [LGC +] RCT + UDN + MDM | [LGC, then] `RCTMDM(udn=True)` | covariances without labels (unsupervised re-centring) | `loso_unlabelled_target` |
 | TSA-LR | `TSALR` | calibration windows with labels; test windows only predicted | `loso_calibrated` |
 | LGC + TSA-LR | `lgc_symmetric` or `lgc_random`, then `TSALR` | calibration windows with labels; test windows only predicted | `loso_calibrated` |
+| [LGC +] UDN + TSA-LR | [LGC, then] `TSALR(udn=True)` | calibration windows with labels; test windows only predicted | `loso_calibrated` |
 
 - **LGC.** For window $i$ with covariance $C_i$, $\bar C_i$ is the Riemannian (affine-invariant) mean of the
   covariances in its neighbourhood. The symmetric neighbourhood holds up to $K$ windows on each side of $i$, clipped at
@@ -112,8 +125,11 @@ Notation, used consistently throughout the diagram:
   step, K = 10 reaches up to ±20 s between window starts, clipped at the segment boundaries. For random LGC, K sets
   neighbourhood size; neighbours may come from anywhere in the same segment. Neighbourhoods include future windows,
   so LGC is an **offline** method.
-- **RCT + MDM** [1, 2]: each subject is re-centred to the identity at its own Riemannian mean; MDM (log-Euclidean
-  class means, Riemannian distance) is fitted on the source subjects.
+- **UDN.** `unit_determinant` divides each matrix by $\det(C)^{1/n}$, so that its determinant is 1. It keeps the
+  eigenvectors and the ratios between eigenvalues and removes the overall scale; it has no fitted state and uses no
+  labels. In RCT + MDM it follows the re-centring; in TSA-LR it precedes the alignment.
+- **RCT + MDM** [1, 2]: each domain (by default each subject) is re-centred to the identity at its own Riemannian
+  mean; MDM (log-Euclidean class means, Riemannian distance) is fitted on the source subjects.
 - **TSA-LR** [3]: tangent-space alignment with per-domain centring and scaling and a supervised rotation of the
   sources towards the target calibration, followed by logistic regression. The original TSA work uses an SVM.
 
@@ -124,14 +140,16 @@ Details and formulas: [docs/METHOD.md](docs/METHOD.md).
 Cross-subject transfer within one dataset, leave-one-subject-out.
 
 - **Target without labels** (`loso_unlabelled_target`): the target's covariances, without labels, enter the
-  unsupervised re-centring; every target window is predicted.
+  unsupervised re-centring; every target window is predicted. With `domain_ids` (e.g. participant x session), each
+  domain of the target is re-centred and predicted on its own, and its other domains never enter that fit.
 - **Labelled target calibration** (`loso_calibrated`): a partition assigns each recorded segment of the target to
   `"calibration"` or `"test"`. Calibration windows (with labels) and source windows enter every fitted stage; test
   windows are only predicted.
 
 In both, the predictive function never receives the evaluation labels: only the evaluator holds them. Segment
 identifiers must come from acquisition metadata (recorded block or trial), never from labels. The partition is the
-scientist's benchmark design and is validated before any fit. See [docs/PROTOCOLS.md](docs/PROTOCOLS.md).
+scientist's benchmark design and is validated before any fit. The examples also show a third evaluation, an
+unlabelled target with separate adaptation and test parts. See [docs/PROTOCOLS.md](docs/PROTOCOLS.md).
 
 ## Installation
 
@@ -323,36 +341,78 @@ print(f"Mean test accuracy: {result.mean_accuracy:.1%}")
 
 Symmetric LGC was applied to whole segments; since the partition never splits a segment, this equals applying it to
 the calibration and test parts separately. Random LGC (`lgc_random(..., seed=42)`) needs the target prepared
-separately and passed as `target_covs` ([examples/team_metrics_calibrated_tsa.py](examples/team_metrics_calibrated_tsa.py)).
-Worked examples on Team Metrics and DEAP (data not included): [examples/](examples/README.md).
+separately and passed as `target_covs` ([examples/team_metrics_tsa_lr_calibrated.py](examples/team_metrics_tsa_lr_calibrated.py)).
+Both pipelines accept `udn=True` (`RCTMDM(udn=True)`, `TSALR(udn=True)`). With several sessions per participant,
+pass `domain_ids` (e.g. participant x session) to `loso_unlabelled_target`: folds stay leave-one-subject-out and each
+session is re-centred on its own. Worked examples on Team Metrics, DEAP and COG-BCI (data not included):
+[examples/](examples/README.md).
 
-## Results
+## Publications and corrected results
 
-Mean accuracy (%) ± standard deviation across subjects, leave-one-subject-out, every subject as target. Windows of
-4 s with a 2 s step at 128 Hz, Ledoit-Wolf covariances, LGC K = 10. **Team Metrics** (TNO): mental workload,
-34 participants, binary. **DEAP** [4]: valence or arousal (rating ≥ 5), 32 participants, 15–36 Hz.
+Each table refers to the dataset preparation, data-access protocol, metric and software configuration stated in its
+caption. The corrected NAT’26 and MetroXRAINE results use UDN disabled. They are not replaced by results from new
+toolkit configurations. Exact agreement is claimed only for the configurations and environment listed in
+VALIDATION.md.
 
 Earlier evaluations were affected by target-label leakage through FgMDM's internal discriminant fitting and, in DEAP
 with LGC, segment boundaries inferred from target labels. These issues have been corrected by using MDM and
-recording-based segment boundaries. The corrected results are reported below.
+recording-based segment boundaries. Published values and the scope of each correction: [CORRECTIONS.md](CORRECTIONS.md).
+Both papers link to the earlier repository, [lgc-rct](https://github.com/RickLicona/lgc-rct), which points here.
 
-### Target without labels — corrected results
+Common settings: mean accuracy (%) ± standard deviation across subjects, leave-one-subject-out, every subject as
+target, target without labels (`loso_unlabelled_target`, `RCTMDM`). Windows of 4 s with a 2 s step at 128 Hz,
+Ledoit-Wolf covariances, LGC K = 10.
 
-| Method | Team Metrics, alpha | Team Metrics, theta | DEAP, valence | DEAP, arousal |
-|---|:---:|:---:|:---:|:---:|
-| RCT + MDM | 53.44 ± 4.52 | 51.89 ± 2.70 | 54.19 ± 8.44 | 50.53 ± 6.05 |
-| LGC (symmetric) + RCT + MDM | **56.85 ± 10.19** | **54.61 ± 6.97** | **55.70 ± 9.89** | **51.00 ± 6.55** |
+### NAT'26 (Berlin)
 
-Highest mean per column in bold, within each table.
+Licona Muñoz, R., Guetschel, P., Bruin, J., Yilmaz, E., & Brouwer, A.-M. (2026). Local Geometric Consistency for
+Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proceedings of the Fifth Neuroadaptive
+Technology Conference (NAT'26)* (pp. 88–91). BTU open. Volume DOI:
+[10.26127/BTUOPEN-7514](https://doi.org/10.26127/BTUOPEN-7514).
 
-The Team Metrics figures also include a correction of the filter sampling rate (128 Hz); their change with respect to
-the published values is not attributable to the leakage alone. Published values and the scope of each correction:
-[CORRECTIONS.md](CORRECTIONS.md).
+**Team Metrics** (TNO): mental workload, 34 participants, binary; alpha 8–13 Hz and theta 4–7 Hz.
+
+| Method | Team Metrics, alpha | Team Metrics, theta |
+|---|:---:|:---:|
+| RCT + MDM | 53.44 ± 4.52 | 51.89 ± 2.70 |
+| LGC (symmetric) + RCT + MDM | **56.85 ± 10.19** | **54.61 ± 6.97** |
+
+Highest mean per column in bold. These figures also include a correction of the filter sampling rate (128 Hz); their
+change with respect to the published values is not attributable to the leakage alone. Run them today with
+[examples/team_metrics_rct_mdm_unlabelled_target.py](examples/team_metrics_rct_mdm_unlabelled_target.py)
+(`--configs RCT+MDM LGC-sym+RCT+MDM`, `--band alpha` or `theta`).
+
+### IEEE MetroXRAINE 2026
+
+Licona Muñoz, R., & Guetschel, P. (2026). Cross-Subject EEG Emotion Classification Using Local Geometric Consistency
+and Riemannian Transfer Learning. *IEEE International Conference on Metrology for eXtended Reality, Artificial
+Intelligence and Neural Engineering (MetroXRAINE 2026)*. Accepted for publication.
+
+**DEAP** [4]: valence or arousal (rating ≥ 5), 32 participants, 15–36 Hz.
+
+| Method | DEAP, valence | DEAP, arousal |
+|---|:---:|:---:|
+| RCT + MDM | 54.19 ± 8.44 | 50.53 ± 6.05 |
+| LGC (symmetric) + RCT + MDM | **55.70 ± 9.89** | **51.00 ± 6.55** |
+
+Highest mean per column in bold. Run them today with
+[examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py)
+(`--configs RCT+MDM LGC-sym+RCT+MDM`, `--task valence` or `arousal`).
+
+### IEEE MetroXRAINE 2026 talk
+<!-- Fixed section: target of the QR code shown in the talk. Do not rename this heading. -->
+Corrected DEAP results for RCT + MDM and LGC + RCT + MDM (valence and arousal) are in the
+[IEEE MetroXRAINE 2026](#ieee-metroxraine-2026) table above.
+
+To compute this kind of result with the toolkit: covariances per DEAP trial (each trial is a recorded segment),
+optional `lgc_symmetric` with `half_window=10`, then `RCTMDM` evaluated with `loso_unlabelled_target`, as in
+[examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py).
 
 ### Additional configurations
 
-These are not corrections of published figures. TSA-LR uses labelled calibration windows of the target and is
-therefore not comparable with the unlabelled-target rows above as if it had the same information.
+These are not corrections of published figures; they document configurations validated with the toolkit. TSA-LR uses
+labelled calibration windows of the target and is therefore not comparable with the unlabelled-target rows above as
+if it had the same information.
 
 | Method | Target data | Team Metrics, alpha | DEAP, valence | DEAP, arousal |
 |---|---|:---:|:---:|:---:|
@@ -363,32 +423,41 @@ therefore not comparable with the unlabelled-target rows above as if it had the 
 
 Calibration partitions: Team Metrics, recorded blocks 1–6 calibrate and blocks 7–8 are the test; DEAP, a quarter of
 each class's trials of the target are the test (stratified by class with seed 20261012, built once before evaluation).
-Accuracy is computed on the test windows. Differences between means are descriptive; no significance test is reported
-here.
+Accuracy is computed on the test windows. Random LGC uses one seed (42) here. Differences between means are
+descriptive; no significance test is reported here.
 
 The package reproduces the predictions behind every figure in these tables window by window in the registered
 environment ([VALIDATION.md](VALIDATION.md)).
 
-## IEEE MetroXRAINE 2026 talk
-<!-- Fixed section: target of the QR code shown in the talk. Do not rename this heading. -->
-Corrected DEAP results for RCT + MDM and LGC + RCT + MDM (valence and arousal) are
-available in [Target without labels — corrected results](#target-without-labels--corrected-results).
+## Reproducing the evaluations
 
-To compute this kind of result with the toolkit: covariances per DEAP trial (each trial is a recorded segment),
-optional `lgc_symmetric` with `half_window=10`, then `RCTMDM` evaluated with `loso_unlabelled_target`.
-[examples/deap_stratified_split.py](examples/deap_stratified_split.py) shows how to load DEAP and build the
-covariances and metadata; it runs the calibrated TSA-LR route, so it is a usage example, not an exact reproduction of
-the table.
+The dataset examples run every row of a panel: MDM without domain adaptation (sources only, reference) and the
+domain-adaptation pipeline without LGC, with symmetric LGC and with random LGC (seeds 42, 43, 44), each without and
+with UDN. They write predictions per window, scores per run and a summary of balanced accuracy, accuracy and recall
+per class (seeds averaged within each session, sessions within each participant; mean and sample standard deviation
+across participants).
+
+| Dataset | Preparation | Regime | Script and command | Validation | Limitation |
+|---|---|---|---|---|---|
+| Team Metrics | 8 recorded blocks, alpha 8–13 Hz | unsupervised, all blocks | `team_metrics_rct_mdm_unlabelled_target.py --data …` | ⏳ v0.2 parity | private dataset |
+| Team Metrics | as above | unsupervised, adaptation blocks 1–6, test 7–8 | `… --evaluation adaptation-test` | ⏳ v0.2 parity | private dataset |
+| Team Metrics | as above | labelled calibration, blocks 1–6 / test 7–8 | `team_metrics_tsa_lr_calibrated.py --data …` | ⏳ v0.2 parity | private dataset |
+| DEAP | authors' preprocessed release, 15–36 Hz | unsupervised, all trials | `deap_rct_mdm_unlabelled_target.py --data … --task …` | ⏳ v0.2 parity | shared stimuli across participants |
+| DEAP | as above, frozen stratified split | unsupervised, adaptation / test trials | `… --evaluation adaptation-test` | ⏳ v0.2 parity | the split uses the target's trial labels (benchmark design) |
+| DEAP | as above, frozen stratified split | labelled calibration | `deap_tsa_lr_calibrated.py --data … --task …` | ⏳ v0.2 parity | as above |
+| COG-BCI | 2021 competition release, 8–13 Hz, 2 s epochs at 250 Hz | unsupervised, one domain per session | `cogbci_rct_mdm_unlabelled_target.py --data …` | ⏳ v0.2 parity | sensitivity analysis: 15 participants, 29 sessions; does not reproduce any other preprocessing of the raw recordings; no symmetric LGC (no continuity between epochs is assumed) |
+
+Inputs, options and the decisions that belong to the scientist: [examples/README.md](examples/README.md).
 
 ## Reproducibility
 
 - The method is deterministic given the data, except random LGC (seed per call) and TSA-LR (fit seed, default 42),
-  whose randomness is controlled and documented.
+  whose randomness is controlled and documented. UDN is deterministic.
 - Exact per-window agreement with the reference results is claimed only in the registered environment (Python
   3.9.16, NumPy 1.26.4, PyRiemann 0.9, scikit-learn 1.4.2); other versions may change predictions near decision
   boundaries.
-- Team Metrics is a private dataset and is not redistributed; DEAP is available from its authors and is not
-  redistributed either.
+- Team Metrics is a private dataset and is not redistributed; DEAP and COG-BCI are available from their authors and
+  are not redistributed either.
 
 Environment, seeds, tests and data: [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). Validated configurations
 and limitations: [VALIDATION.md](VALIDATION.md).
@@ -399,9 +468,11 @@ The Team Metrics dataset is proprietary (TNO, Netherlands) and cannot be shared.
 the reported results, contact Anne-Marie Brouwer (TNO,
 [anne-marie.brouwer@tno.nl](mailto:anne-marie.brouwer@tno.nl)).
 
-The DEAP example ([examples/deap_stratified_split.py](examples/deap_stratified_split.py)) runs on the publicly
-available DEAP dataset, which is not redistributed here. See [examples/README.md](examples/README.md#input-formats)
-for download instructions.
+The DEAP examples run on the publicly available DEAP dataset [4], distributed by its authors under an end-user
+licence agreement and not redistributed here. The COG-BCI example runs on the 2021 competition release of COG-BCI [5,
+6] (Zenodo, version 2, CC BY-SA 4.0), downloaded by the user and not redistributed here; the MIT licence of this
+repository covers its own code only. See [examples/README.md](examples/README.md#input-formats) for download
+instructions.
 
 ## Repository structure
 
@@ -409,18 +480,24 @@ for download instructions.
 lgc-toolkit/
 ├── src/lgctk/                         # Installable Python package (import lgctk)
 │   ├── lgc.py                         # LGC: symmetric and random neighbourhoods within recorded segments
-│   ├── pipelines.py                   # RCTMDM (unlabelled target) and TSALR (labelled calibration)
+│   ├── normalisation.py               # UDN: unit-determinant normalisation
+│   ├── pipelines.py                   # RCTMDM (unlabelled target) and TSALR (labelled calibration), optional UDN
 │   ├── evaluation.py                  # Leave-one-subject-out evaluators; the only holders of evaluation labels
-│   ├── validation.py                  # Checks of subject/segment metadata and calibration/test partitions
+│   ├── validation.py                  # Checks of identifiers, domains, segments and calibration/test partitions
 │   ├── preprocessing.py               # Optional: band-pass, sliding windows, Ledoit–Wolf covariances
 │   └── leakage.py                     # Helpers for the evaluation-label invariance test
 ├── examples/
-│   ├── csv_quickstart.py              # Your own CSV: both evaluation routes (start here)
-│   ├── team_metrics_transductive.py   # Team Metrics (private dataset): LGC + RCT + MDM
-│   ├── team_metrics_calibrated_tsa.py # Team Metrics (private dataset): LGC + TSA-LR
-│   ├── deap_stratified_split.py       # DEAP (request from its authors): LGC + TSA-LR
-│   └── README.md                      # Input formats, parameters and the scientist's decisions
-├── tests/                             # Synthetic data only: LGC, metadata, label firewall, invariance
+│   ├── csv_quickstart.py                       # Your own CSV: both evaluation routes (start here)
+│   ├── team_metrics_rct_mdm_unlabelled_target.py # Team Metrics (private): [LGC] + RCT + [UDN] + MDM
+│   ├── team_metrics_tsa_lr_calibrated.py       # Team Metrics (private): [LGC] + [UDN] + TSA-LR
+│   ├── deap_rct_mdm_unlabelled_target.py       # DEAP: [LGC] + RCT + [UDN] + MDM
+│   ├── deap_tsa_lr_calibrated.py               # DEAP: [LGC] + [UDN] + TSA-LR, stratified split
+│   ├── cogbci_rct_mdm_unlabelled_target.py     # COG-BCI, 2021 competition release: one domain per session
+│   ├── _recipes.py, _mdm_reference.py          # Shared panel driver and MDM reference
+│   ├── _team_metrics_preprocessing.py          # How to use lgctk.preprocessing (Team Metrics)
+│   ├── _deap_data.py, _cogbci_data.py          # Dataset readers
+│   └── README.md                               # Input formats, parameters and the scientist's decisions
+├── tests/                             # Synthetic data only: LGC, UDN, metadata, label firewall, invariance, examples
 ├── docs/
 │   ├── METHOD.md                      # Formulas and parameters
 │   ├── PROTOCOLS.md                   # Data access per protocol, segments, limitations
@@ -435,8 +512,8 @@ lgc-toolkit/
 ## Citation
 
 If you use lgc-toolkit, please cite the software version used in your experiments (metadata in
-[CITATION.cff](CITATION.cff)). The DOI [10.5281/zenodo.23522859](https://doi.org/10.5281/zenodo.23522859) covers
-all versions and resolves to the latest one; the DOI of each version is listed on its Zenodo page.
+[CITATION.cff](CITATION.cff)). The concept DOI [10.5281/zenodo.23522859](https://doi.org/10.5281/zenodo.23522859)
+covers all versions and resolves to the latest one; the DOI of each version is listed on its Zenodo page.
 
 ```bibtex
 @software{licona2026lgctoolkit,
@@ -445,7 +522,7 @@ all versions and resolves to the latest one; the DOI of each version is listed o
   title     = {lgc-toolkit: Local Geometric Consistency for cross-subject {EEG} transfer learning},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {0.1.0},
+  version   = {0.2.0},
   doi       = {10.5281/zenodo.23522859},
   url       = {https://github.com/RickLicona/lgc-toolkit}
 }
@@ -456,12 +533,25 @@ Earlier publications introducing LGC are listed below; corrections to their repo
 
 ```bibtex
 @inproceedings{licona2026lgc,
-  title     = {Local Geometric Consistency for Cross-Subject {EEG} Transfer Learning},
+  title     = {Local Geometric Consistency for Cross-Subject {Riemannian} Transfer Learning},
   author    = {Licona Mu{\~n}oz, Ricardo and Guetschel, Pierre and Bruin, Juliette and
                Yilmaz, Efecan and Brouwer, Anne-Marie},
-  booktitle = {Proceedings of the Fifth Neuroadaptive Technology Conference (NAT'26)},
+  booktitle = {Proceedings of the Fifth Neuroadaptive Technology Conference ({NAT'26})},
+  editor    = {Klug, Marius and Zander, Thorsten},
+  pages     = {88--91},
+  publisher = {BTU open},
   year      = {2026},
-  note      = {Berlin, Germany}
+  note      = {Berlin, Germany. DOI of the proceedings volume: 10.26127/BTUOPEN-7514}
+}
+
+@inproceedings{licona2026metroxraine,
+  title     = {Cross-Subject {EEG} Emotion Classification Using Local Geometric Consistency and {Riemannian}
+               Transfer Learning},
+  author    = {Licona Mu{\~n}oz, Ricardo and Guetschel, Pierre},
+  booktitle = {IEEE International Conference on Metrology for eXtended Reality, Artificial Intelligence and
+               Neural Engineering ({MetroXRAINE})},
+  year      = {2026},
+  note      = {Accepted for publication}
 }
 ```
 
@@ -481,6 +571,14 @@ interface. *Frontiers in Human Neuroscience*, 16, 1049985. https://doi.org/10.33
 [4] Koelstra, S., Muhl, C., Soleymani, M., Lee, J.-S., Yazdani, A., Ebrahimi, T., Pun, T., Nijholt, A., & Patras, I.
 (2012). DEAP: A database for emotion analysis using physiological signals. *IEEE Transactions on Affective
 Computing*, 3(1), 18–31. https://doi.org/10.1109/T-AFFC.2011.15
+
+[5] Hinss, M. F., Jahanpour, E. S., Somon, B., Pluchon, L., Dehais, F., & Roy, R. N. (2023). Open multi-session and
+multi-task EEG cognitive dataset for passive brain-computer interface applications. *Scientific Data*, 10, 85.
+https://doi.org/10.1038/s41597-022-01898-y
+
+[6] Hinss, M. F., Darmet, L., Somon, B., Jahanpour, E., Lotte, F., Ladouce, S., & Roy, R. N. (2021). An EEG dataset
+for cross-session mental workload estimation: Passive BCI competition of the Neuroergonomics Conference 2021
+(Version 2) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.5055046
 
 This repository supersedes [lgc-rct](https://github.com/RickLicona/lgc-rct) for new work.
 

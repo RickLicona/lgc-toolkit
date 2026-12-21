@@ -1,6 +1,9 @@
 # Validation
 
-How the results reported in the [README](README.md#results) are tied to this package.
+How the results reported in the [README](README.md#publications-and-corrected-results) are tied to this package.
+
+The validation of v0.1 below is kept as historical evidence: it covers the configurations listed, run with the v0.1
+code. The v0.2 additions are validated separately (section [v0.2](#v02)).
 
 ## Evidence
 1. **Exact per-window agreement on real data.** For every configuration below, the package was run with every subject
@@ -13,7 +16,7 @@ How the results reported in the [README](README.md#results) are tied to this pac
 
 The comparison scripts read the private reference results and are not part of this repository.
 
-## Configurations
+## Configurations (v0.1)
 Windows of 4 s, step 2 s, 128 Hz, 32 channels, Ledoit-Wolf covariances; LGC K = 10; random LGC with seed 42.
 
 | Configuration | Dataset, band, task | Target data | Subjects | Windows compared | Also identical |
@@ -48,6 +51,19 @@ reference: in Team Metrics, the neighbourhoods stored with the reference results
 reference implementation of the algorithm run on the same windows, whole subjects and each task's calibration and test
 parts (3 × 115 200 windows). Only seed 42 has a full predictive comparison.
 
+## v0.2
+⏳ To be completed before the v0.2.0 release, with hashes and scope, only from the results of the parity runs:
+
+- **Regression with UDN disabled:** the v0.1 configurations above, run with the v0.2 code (one domain per subject).
+- **New configurations:** UDN in RCT + MDM and in TSA-LR; random LGC with seeds 42, 43 and 44; the adaptation/test
+  evaluation of the examples; MDM without domain adaptation as the reference row of each panel; COG-BCI (2021
+  competition release) with one domain per session. Each compared by window identifier with its reference run.
+- **Synthetic check of the order of UDN and RCT** (test suite): in exact arithmetic the two orders give the same
+  matrices; numerically they differ by about 1e-13 with a converged AIRM mean, 3.5e-10 with the iterative mean of
+  `TLCenter` in float64 and 1e-7 with float32 covariances, in that fixture and environment. The pipelines keep the
+  reference order (RCT → UDN → MDM); no tolerance on predicted labels follows from it
+  ([docs/METHOD.md](docs/METHOD.md#rct--mdm-rctmdm)).
+
 ## Environment
 Python 3.9.16, NumPy 1.26.4, pandas 2.2.2, SciPy 1.13.1, PyRiemann 0.9, scikit-learn 1.4.2 (macOS arm64, OpenBLAS).
 Exact agreement is claimed only in this environment ([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md#environment)).
@@ -62,4 +78,4 @@ integrity of the outputs, not a cryptographic link to a given version of the sou
 ## Scope
 Agreement with the reference pipelines shows that this package reproduces them; it does not validate other datasets,
 parameters or library versions. Protocol limitations (offline use, block structure, DEAP stimuli):
-[docs/PROTOCOLS.md](docs/PROTOCOLS.md#limitations). Team Metrics is private; DEAP is not redistributed.
+[docs/PROTOCOLS.md](docs/PROTOCOLS.md#limitations). Team Metrics is private; DEAP and COG-BCI are not redistributed.

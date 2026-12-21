@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+- **UDN.** `unit_determinant` (module `lgctk.normalisation`): unit-determinant normalisation of SPD matrices, no fitted
+  state and no labels; validates real, finite, symmetric (within tolerance) and positive definite input and checks
+  the output determinant (`NormalisationError`).
+- **Pipelines.** `RCTMDM(udn=True)` (RCT -> UDN -> MDM) and `TSALR(udn=True)` (UDN -> TSA -> LR); keyword-only, off by
+  default, so the v0.1 pipelines are unchanged.
+- **Evaluation.** `loso_unlabelled_target(..., domain_ids=...)`: several alignment domains per subject (e.g.
+  sessions) while the folds stay leave-one-subject-out; `check_domains` and `check_identifiers` validate the
+  identifiers in their original types before any conversion. Scores gain per-class support, correct predictions and
+  recall; `LOSOResult` gains `mean_balanced_accuracy`, `domain_ids` and `per_domain`. `CalibratedLOSOResult` keeps
+  its v0.1 positional order.
+- **Examples.** Renamed after dataset, pipeline and regime (`team_metrics_rct_mdm_unlabelled_target.py`,
+  `team_metrics_tsa_lr_calibrated.py`, `deap_tsa_lr_calibrated.py`); new `deap_rct_mdm_unlabelled_target.py` and
+  `cogbci_rct_mdm_unlabelled_target.py` (COG-BCI 2021 competition release, one domain per session). Each runs a whole
+  panel (MDM without domain adaptation, and the pipeline without LGC, with symmetric and with random LGC, each without
+  and with UDN; seeds 42, 43 and 44), optionally with separate adaptation and test parts of an unlabelled target, and
+  reports balanced accuracy and recall per class. `csv_quickstart.py` gains `--udn` and an optional `session` column.
+- **Tests.** UDN, domains, scores, example driver, and evaluation-label invariance extended to UDN and to several
+  domains per subject, with new positive controls.
+- **Documentation.** README reorganised (publications and their corrected results; reproducing the evaluations);
+  method, protocols, corrections (filter settings of the Team Metrics evaluations; NAT 2026 reference) and validation
+  updated.
+
 ## 0.1.0 (2026-10-21)
 First release of `lgc-toolkit` (import `lgctk`), superseding `lgc-rct` for new work.
 

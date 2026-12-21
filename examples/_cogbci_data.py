@@ -33,10 +33,10 @@ UNIT_RANGE_UV = (0.1, 1000.0)          # loose sanity bound on the median |x| pe
 PERSONS = [f"sub-{p:02d}" for p in range(1, 16)]
 # Cohort of the published sensitivity analysis: 15 persons, sessions 1-2, without sub-13/ses-S2 (left out there to pair
 # the sessions with another preparation, not because of its quality): 29 sessions.
-MST_EXCLUDED = ("sub-13/ses-S2",)
+SENSITIVITY_EXCLUDED = ("sub-13/ses-S2",)
 
 
-def sessions(persons=PERSONS, session_numbers=(1, 2), exclude=MST_EXCLUDED):
+def sessions(persons=PERSONS, session_numbers=(1, 2), exclude=SENSITIVITY_EXCLUDED):
     return [f"{p}/ses-S{s}" for p in persons for s in session_numbers if f"{p}/ses-S{s}" not in exclude]
 
 

@@ -22,7 +22,7 @@ example does not reproduce any other preprocessing.
 """
 import argparse
 
-from _cogbci_data import MST_EXCLUDED, PERSONS, load_dataset, segment_seed, sessions
+from _cogbci_data import SENSITIVITY_EXCLUDED, PERSONS, load_dataset, segment_seed, sessions
 from _recipes import UNLABELLED_CONFIGS, add_panel_arguments, finish, run_panel
 
 COG_CONFIGS = {k: UNLABELLED_CONFIGS[k] for k in
@@ -34,7 +34,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", required=True, help="folder with the competition archives P01.zip ... P15.zip")
     ap.add_argument("--persons", nargs="+", default=PERSONS, help="persons to include (default: sub-01 ... sub-15)")
-    ap.add_argument("--exclude", nargs="*", default=list(MST_EXCLUDED),
+    ap.add_argument("--exclude", nargs="*", default=list(SENSITIVITY_EXCLUDED),
                     help="sessions left out, as sub-XX/ses-SY (default: sub-13/ses-S2; give none to keep all)")
     add_panel_arguments(ap, COG_CONFIGS)
     ap.set_defaults(configs=DEFAULT)
