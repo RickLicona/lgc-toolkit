@@ -8,8 +8,10 @@ Publications concerned:
   Consistency for Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proceedings of the Fifth
   Neuroadaptive Technology Conference (NAT'26)* (pp. 88–91). BTU open. DOI of the proceedings volume:
   https://doi.org/10.26127/BTUOPEN-7514.
-- IEEE MetroXRAINE 2026: Licona Muñoz, R., & Guetschel, P. (2026). Cross-Subject EEG Emotion Classification Using
-  Local Geometric Consistency and Riemannian Transfer Learning. Accepted for publication.
+- IEEE MetroXRAINE 2026: Licona-Muñoz, R., Guetschel, P., & Stieglitz, T. (2026). Cross-Subject EEG Emotion
+  Classification Using Local Geometric Consistency and Riemannian Transfer Learning. In *2026 IEEE International
+  Conference on Metrology for eXtended Reality, Artificial Intelligence and Neural Engineering (MetroXRAINE)*
+  (pp. 660–665). Chemnitz, Germany. https://doi.org/10.1109/MetroXRAINE70721.2026.11808065
 
 ## What went wrong
 Two independent routes allowed evaluation-target labels to influence the original pipelines of `lgc-rct`:

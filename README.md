@@ -384,9 +384,10 @@ change with respect to the published values is not attributable to the leakage a
 
 ### IEEE MetroXRAINE 2026
 
-Licona Muñoz, R., & Guetschel, P. (2026). Cross-Subject EEG Emotion Classification Using Local Geometric Consistency
-and Riemannian Transfer Learning. *IEEE International Conference on Metrology for eXtended Reality, Artificial
-Intelligence and Neural Engineering (MetroXRAINE 2026)*. Accepted for publication.
+Licona-Muñoz, R., Guetschel, P., & Stieglitz, T. (2026). Cross-Subject EEG Emotion Classification Using Local
+Geometric Consistency and Riemannian Transfer Learning. In *2026 IEEE International Conference on Metrology for
+eXtended Reality, Artificial Intelligence and Neural Engineering (MetroXRAINE)* (pp. 660–665). Chemnitz, Germany.
+https://doi.org/10.1109/MetroXRAINE70721.2026.11808065
 
 **DEAP** [4]: valence or arousal (rating ≥ 5), 32 participants, 15–36 Hz.
 
@@ -547,11 +548,13 @@ Earlier publications introducing LGC are listed below; corrections to their repo
 @inproceedings{licona2026metroxraine,
   title     = {Cross-Subject {EEG} Emotion Classification Using Local Geometric Consistency and {Riemannian}
                Transfer Learning},
-  author    = {Licona Mu{\~n}oz, Ricardo and Guetschel, Pierre},
-  booktitle = {IEEE International Conference on Metrology for eXtended Reality, Artificial Intelligence and
+  author    = {Licona-Mu{\~n}oz, Ricardo and Guetschel, Pierre and Stieglitz, Thomas},
+  booktitle = {2026 IEEE International Conference on Metrology for eXtended Reality, Artificial Intelligence and
                Neural Engineering ({MetroXRAINE})},
+  address   = {Chemnitz, Germany},
+  pages     = {660--665},
   year      = {2026},
-  note      = {Accepted for publication}
+  doi       = {10.1109/MetroXRAINE70721.2026.11808065}
 }
 ```
 
