@@ -37,6 +37,29 @@ fitting are outside these two mechanisms. The relative contributions of the two 
 
 Other papers are not covered by this table.
 
+## Corrected results
+Mean accuracy (%) ± standard deviation across subjects, leave-one-subject-out, every subject as target, target without
+labels (`loso_unlabelled_target`, `RCTMDM`, UDN disabled). Windows of 4 s with a 2 s step at 128 Hz, Ledoit-Wolf
+covariances, LGC K = 10. Highest mean per column in bold. The package reproduces the predictions behind every figure
+window by window in the registered environment ([VALIDATION.md](VALIDATION.md)).
+
+**NAT 2026, Team Metrics** (TNO; mental workload, 34 participants, binary; alpha 8–13 Hz, theta 4–7 Hz):
+
+| Method | Team Metrics, alpha | Team Metrics, theta |
+|---|:---:|:---:|
+| RCT + MDM | 53.44 ± 4.52 | 51.89 ± 2.70 |
+| LGC (symmetric) + RCT + MDM | **56.85 ± 10.19** | **54.61 ± 6.97** |
+
+**IEEE MetroXRAINE 2026, DEAP** (valence or arousal, rating ≥ 5; 32 participants; 15–36 Hz):
+
+| Method | DEAP, valence | DEAP, arousal |
+|---|:---:|:---:|
+| RCT + MDM | 54.19 ± 8.44 | 50.53 ± 6.05 |
+| LGC (symmetric) + RCT + MDM | **55.70 ± 9.89** | **51.00 ± 6.55** |
+
+Run them with `examples/team_metrics_rct_mdm_unlabelled_target.py` and `examples/deap_rct_mdm_unlabelled_target.py`
+(`--configs RCT+MDM LGC-sym+RCT+MDM`).
+
 ## Filter settings of the Team Metrics evaluations (NAT 2026)
 Two further differences concern the band-pass filter. They are independent of L1 and L2 and of each other.
 

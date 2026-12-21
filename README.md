@@ -14,10 +14,6 @@ calibrated Tangent Space Alignment followed by logistic regression (TSA-LR).
 
 Version `0.2.0.dev0`. Distribution name `lgc-toolkit`, import name `lgctk`.
 
-> Results published with the earlier implementation (`lgc-rct`) were affected by target-label leakage and have been
-> corrected: see [Publications and corrected results](#publications-and-corrected-results) and
-> [CORRECTIONS.md](CORRECTIONS.md).
-
 ---
 
 ## Pipeline
@@ -347,21 +343,9 @@ pass `domain_ids` (e.g. participant x session) to `loso_unlabelled_target`: fold
 session is re-centred on its own. Worked examples on Team Metrics, DEAP and COG-BCI (data not included):
 [examples/](examples/README.md).
 
-## Publications and corrected results
+## Publications
 
-Each table refers to the dataset preparation, data-access protocol, metric and software configuration stated in its
-caption. The corrected NAT’26 and MetroXRAINE results use UDN disabled. They are not replaced by results from new
-toolkit configurations. Exact agreement is claimed only for the configurations and environment listed in
-VALIDATION.md.
-
-Earlier evaluations were affected by target-label leakage through FgMDM's internal discriminant fitting and, in DEAP
-with LGC, segment boundaries inferred from target labels. These issues have been corrected by using MDM and
-recording-based segment boundaries. Published values and the scope of each correction: [CORRECTIONS.md](CORRECTIONS.md).
-Both papers link to the earlier repository, [lgc-rct](https://github.com/RickLicona/lgc-rct), which points here.
-
-Common settings: mean accuracy (%) ± standard deviation across subjects, leave-one-subject-out, every subject as
-target, target without labels (`loso_unlabelled_target`, `RCTMDM`). Windows of 4 s with a 2 s step at 128 Hz,
-Ledoit-Wolf covariances, LGC K = 10.
+LGC was introduced in the conference papers below. The toolkit runs their configurations with the examples listed.
 
 ### NAT'26 (Berlin)
 
@@ -370,15 +354,7 @@ Cross-Subject Riemannian Transfer Learning. In M. Klug & T. Zander (Eds.), *Proc
 Technology Conference (NAT'26)* (pp. 88–91). BTU open. Volume DOI:
 [10.26127/BTUOPEN-7514](https://doi.org/10.26127/BTUOPEN-7514).
 
-**Team Metrics** (TNO): mental workload, 34 participants, binary; alpha 8–13 Hz and theta 4–7 Hz.
-
-| Method | Team Metrics, alpha | Team Metrics, theta |
-|---|:---:|:---:|
-| RCT + MDM | 53.44 ± 4.52 | 51.89 ± 2.70 |
-| LGC (symmetric) + RCT + MDM | **56.85 ± 10.19** | **54.61 ± 6.97** |
-
-Highest mean per column in bold. These figures also include a correction of the filter sampling rate (128 Hz); their
-change with respect to the published values is not attributable to the leakage alone. Run them today with
+Team Metrics, mental workload; RCT + MDM and symmetric LGC + RCT + MDM:
 [examples/team_metrics_rct_mdm_unlabelled_target.py](examples/team_metrics_rct_mdm_unlabelled_target.py)
 (`--configs RCT+MDM LGC-sym+RCT+MDM`, `--band alpha` or `theta`).
 
@@ -389,46 +365,16 @@ Geometric Consistency and Riemannian Transfer Learning. In *2026 IEEE Internatio
 eXtended Reality, Artificial Intelligence and Neural Engineering (MetroXRAINE)* (pp. 660–665). Chemnitz, Germany.
 https://doi.org/10.1109/MetroXRAINE70721.2026.11808065
 
-**DEAP** [4]: valence or arousal (rating ≥ 5), 32 participants, 15–36 Hz.
-
-| Method | DEAP, valence | DEAP, arousal |
-|---|:---:|:---:|
-| RCT + MDM | 54.19 ± 8.44 | 50.53 ± 6.05 |
-| LGC (symmetric) + RCT + MDM | **55.70 ± 9.89** | **51.00 ± 6.55** |
-
-Highest mean per column in bold. Run them today with
+DEAP, valence and arousal; RCT + MDM and symmetric LGC + RCT + MDM:
 [examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py)
 (`--configs RCT+MDM LGC-sym+RCT+MDM`, `--task valence` or `arousal`).
 
 ### IEEE MetroXRAINE 2026 talk
 <!-- Fixed section: target of the QR code shown in the talk. Do not rename this heading. -->
-Corrected DEAP results for RCT + MDM and LGC + RCT + MDM (valence and arousal) are in the
-[IEEE MetroXRAINE 2026](#ieee-metroxraine-2026) table above.
-
-To compute this kind of result with the toolkit: covariances per DEAP trial (each trial is a recorded segment),
-optional `lgc_symmetric` with `half_window=10`, then `RCTMDM` evaluated with `loso_unlabelled_target`, as in
-[examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py).
-
-### Additional configurations
-
-These are not corrections of published figures; they document configurations validated with the toolkit. TSA-LR uses
-labelled calibration windows of the target and is therefore not comparable with the unlabelled-target rows above as
-if it had the same information.
-
-| Method | Target data | Team Metrics, alpha | DEAP, valence | DEAP, arousal |
-|---|---|:---:|:---:|:---:|
-| LGC (random, seed 42) + RCT + MDM | without labels | 60.71 ± 15.49 | 56.21 ± 10.77 | 51.36 ± 7.16 |
-| TSA-LR | calibration | 56.88 ± 7.16 | 58.80 ± 9.15 | 58.30 ± 11.09 |
-| LGC (symmetric) + TSA-LR | calibration | **63.41 ± 15.69** | 62.54 ± 13.86 | **60.91 ± 13.83** |
-| LGC (random, seed 42) + TSA-LR | calibration | — | **63.37 ± 15.06** | 59.34 ± 11.41 |
-
-Calibration partitions: Team Metrics, recorded blocks 1–6 calibrate and blocks 7–8 are the test; DEAP, a quarter of
-each class's trials of the target are the test (stratified by class with seed 20261012, built once before evaluation).
-Accuracy is computed on the test windows. Random LGC uses one seed (42) here. Differences between means are
-descriptive; no significance test is reported here.
-
-The package reproduces the predictions behind every figure in these tables window by window in the registered
-environment ([VALIDATION.md](VALIDATION.md)).
+The DEAP results of the talk are computed with
+[examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py): covariances per DEAP trial
+(each trial is a recorded segment), optional `lgc_symmetric` with `half_window=10`, then `RCTMDM` evaluated with
+`loso_unlabelled_target`. Figures: [CORRECTIONS.md](CORRECTIONS.md#corrected-results).
 
 ## Reproducing the evaluations
 
@@ -503,7 +449,7 @@ lgc-toolkit/
 │   ├── METHOD.md                      # Formulas and parameters
 │   ├── PROTOCOLS.md                   # Data access per protocol, segments, limitations
 │   └── REPRODUCIBILITY.md             # Environment, seeds, tests and data
-├── CORRECTIONS.md                     # Corrections of results obtained with lgc-rct
+├── CORRECTIONS.md                     # Results obtained with the earlier implementation, lgc-rct
 ├── VALIDATION.md                      # Validated configurations and their evidence
 ├── CHANGELOG.md
 ├── CITATION.cff
@@ -529,8 +475,7 @@ covers all versions and resolves to the latest one; the DOI of each version is l
 }
 ```
 
-Earlier publications introducing LGC are listed below; corrections to their reported results are documented in
-[CORRECTIONS.md](CORRECTIONS.md).
+Publications introducing LGC:
 
 ```bibtex
 @inproceedings{licona2026lgc,

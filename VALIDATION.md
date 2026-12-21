@@ -1,6 +1,6 @@
 # Validation
 
-How the results reported in the [README](README.md#publications-and-corrected-results) are tied to this package.
+How the results reported in [CORRECTIONS.md](CORRECTIONS.md#corrected-results) and below are tied to this package.
 
 The validation of v0.1 below is kept as historical evidence: it covers the configurations listed, run with the v0.1
 code. The v0.2 additions are validated separately (section [v0.2](#v02)).
@@ -50,6 +50,23 @@ class's trials of the target in the test (seed 20261012), built once before eval
 reference: in Team Metrics, the neighbourhoods stored with the reference results (3 × 40 528 windows); in DEAP, the
 reference implementation of the algorithm run on the same windows, whole subjects and each task's calibration and test
 parts (3 × 115 200 windows). Only seed 42 has a full predictive comparison.
+
+## Figures of additional configurations (v0.1)
+Mean accuracy (%) ± standard deviation across subjects for configurations validated above that are not corrections of
+published figures. TSA-LR uses labelled calibration windows of the target and is therefore not comparable with the
+unlabelled-target rows as if it had the same information. Highest mean per column in bold.
+
+| Method | Target data | Team Metrics, alpha | DEAP, valence | DEAP, arousal |
+|---|---|:---:|:---:|:---:|
+| LGC (random, seed 42) + RCT + MDM | without labels | 60.71 ± 15.49 | 56.21 ± 10.77 | 51.36 ± 7.16 |
+| TSA-LR | calibration | 56.88 ± 7.16 | 58.80 ± 9.15 | 58.30 ± 11.09 |
+| LGC (symmetric) + TSA-LR | calibration | **63.41 ± 15.69** | 62.54 ± 13.86 | **60.91 ± 13.83** |
+| LGC (random, seed 42) + TSA-LR | calibration | — | **63.37 ± 15.06** | 59.34 ± 11.41 |
+
+Calibration partitions: Team Metrics, recorded blocks 1–6 calibrate and blocks 7–8 are the test; DEAP, a quarter of
+each class's trials of the target are the test (stratified by class with seed 20261012, built once before evaluation).
+Accuracy is computed on the test windows. Random LGC uses one seed (42) here. Differences between means are
+descriptive; no significance test is reported here.
 
 ## v0.2
 ⏳ To be completed before the v0.2.0 release, with hashes and scope, only from the results of the parity runs:
