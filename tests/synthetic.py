@@ -9,7 +9,7 @@ from pyriemann.classification import FgMDM
 from pyriemann.transfer import TLCenter, TLClassifier, encode_domains
 from sklearn.pipeline import make_pipeline
 
-from lgctk import RCTMDM, TSALR, lgc_random, lgc_symmetric, loso_calibrated, loso_unlabelled_target
+from lgctk import RCTMDM, TSALR, lgc_random, lgc_symmetric, loso_calibrated, loso_unlabelled_target, unit_determinant
 from lgctk.leakage import FitSpy, StageSpy, fit_access_check
 from lgctk.preprocessing import bandpass, lw_covariances, sliding_windows
 
@@ -96,8 +96,8 @@ def segments_from_labels(y, subj):
 class ObservedRCTMDM(RCTMDM):
     """RCTMDM that records, per fit, the labels/weights received by MDM and its centroids."""
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, udn=False):
+        super().__init__(udn=udn)
         self.log = []
 
     def _estimator(self):
@@ -108,8 +108,8 @@ class ObservedRCTMDM(RCTMDM):
     def fit_predict(self, X, domains, target_domain, y_source):
         y_hat = super().fit_predict(X, domains, target_domain, y_source)
         call = self._spy.calls[-1]
-        self.log.append(dict(target=target_domain, y_fed=call["y"], w_fed=call["sample_weight"],
-                             state={"covmeans_": np.array(self.estimator_.covmeans_)}))
+        self.log.append(dict(target=target_domain, domains=np.array(domains), y_fed=call["y"],
+                             w_fed=call["sample_weight"], state={"covmeans_": np.array(self.estimator_.covmeans_)}))
         return y_hat
 
 
@@ -124,12 +124,12 @@ def apply_lgc(covs, subj, seg, widx, lgc, half_window, seed=SEED):
 
 
 def run_package_path(recs, target, segments="recorded", window_labels=None, half_window=K,
-                     fit_order="sources_then_target", lgc="symmetric", seed=SEED):
+                     fit_order="sources_then_target", lgc="symmetric", seed=SEED, udn=False):
     """End-to-end package path for one target: recordings -> windows -> segments -> LGC -> RCT+MDM -> scoring.
     ``half_window=0`` is the RCT configuration without LGC."""
     covs, subj, seg, widx, wid, y = featurize(recs, segments, window_labels)
     X_lgc = apply_lgc(covs, subj, seg, widx, lgc, half_window, seed)
-    pipe = ObservedRCTMDM()
+    pipe = ObservedRCTMDM(udn=udn)
     res = loso_unlabelled_target(X_lgc, subj, y, pipe, window_ids=wid, targets=[target], fit_order=fit_order)
     log = pipe.log[0]
     return dict(y_hat=res.y_pred, window_ids=res.window_ids, y_true_seen_by_evaluator=res.y_true, X_lgc=X_lgc,
@@ -179,8 +179,8 @@ def target_representation(covs, subj, seg, widx, partition, lgc, half_window, se
 class ObservedTSALR(TSALR):
     """TSALR that records, per fit, the rows each stage received and the fitted state of every stage."""
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, udn=False):
+        super().__init__(udn=udn)
         self.log = []
 
     def _build_pipeline(self, target_domain, weights):
@@ -205,7 +205,8 @@ class LeakyUnsupervisedTSALR(ObservedTSALR):
     the fit rows PLUS the test covariances, without any test label; the rest of the pipeline is fitted as usual."""
 
     def fit_predict(self, X_source, y_source, source_domains, X_calib, y_calib, X_test, target_domain):
-        self._x_test, self._target = np.asarray(X_test), str(target_domain)
+        self._x_test = unit_determinant(X_test) if self.udn else np.asarray(X_test)   # what the stages would see
+        self._target = str(target_domain)
         return super().fit_predict(X_source, y_source, source_domains, X_calib, y_calib, X_test, target_domain)
 
     def _fit(self, pipeline, X_enc, y_enc):
@@ -234,7 +235,7 @@ def leaky_labelled_loso(covs, subj, y, partition, pipeline, *, segment_ids, wind
 
 
 def run_calibrated_path(recs, target, window_labels=None, lgc="symmetric", half_window=K, seed=SEED,
-                        pipeline_cls=ObservedTSALR, evaluator="package"):
+                        pipeline_cls=ObservedTSALR, evaluator="package", udn=False):
     """End-to-end calibrated path for one target: recordings -> windows -> metadata partition -> LGC (sources: whole
     subject; target: per partition) -> TSA-LR -> scoring. Returns predictions, representations, fitted state and the
     data-access check computed from the harness's own partition."""
@@ -242,7 +243,7 @@ def run_calibrated_path(recs, target, window_labels=None, lgc="symmetric", half_
     partition = calibration_partition(subj, seg)
     X_src = apply_lgc(covs, subj, seg, widx, lgc, half_window, seed)
     X_tgt = target_representation(covs, subj, seg, widx, partition, lgc, half_window, seed)
-    pipe = pipeline_cls()
+    pipe = pipeline_cls(udn=udn)
     kwargs = dict(segment_ids=seg, window_index=widx, window_ids=wid, target_covs=X_tgt, targets=[target])
     if evaluator == "package":
         res = loso_calibrated(X_src, subj, y, partition, pipe, **kwargs)
@@ -253,7 +254,54 @@ def run_calibrated_path(recs, target, window_labels=None, lgc="symmetric", half_
     log = pipe.log[0]
     is_t = subj == target
     cal, test = is_t & (partition == "calibration"), is_t & (partition == "test")
-    access = fit_access_check(log["calls"], np.concatenate([X_src[~is_t], X_tgt[cal]]), X_tgt[test], TSA_STAGES)
+    # expected rows of the first fitted stage, built by the harness from its own partition (with UDN, normalised here)
+    fit_rows, forbidden = np.concatenate([X_src[~is_t], X_tgt[cal]]), X_tgt[test]
+    if udn:
+        fit_rows, forbidden = unit_determinant(fit_rows), unit_determinant(forbidden)
+    access = fit_access_check(log["calls"], fit_rows, forbidden, TSA_STAGES)
     out.update(X_src=X_src, X_tgt=X_tgt, partition=partition, state=log["state"], access=access,
                y_fed=log["calls"][-1]["y"], fit_rows=log["calls"][0]["X"])
     return out
+
+
+# ---- unlabelled target with several alignment domains per subject (e.g. sessions) -----------------------------------
+SESSION_OF_BLOCK = {1: 1, 2: 1, 3: 2, 4: 2}     # recorded blocks 1-2 = session 1, 3-4 = session 2 (metadata only)
+
+
+def domains_for(subj, seg, y, kind):
+    """``"sessions"``: domains from recording metadata. ``"from_labels"``: the deliberate defect (positive control),
+    one domain per subject and class."""
+    if kind == "sessions":
+        return np.array([f"{s}_ses{SESSION_OF_BLOCK[int(b)]}" for s, b in zip(subj, seg)])
+    if kind == "from_labels":
+        return np.array([f"{s}_cls{int(c)}" for s, c in zip(subj, y)])
+    raise ValueError(kind)
+
+
+def run_domain_path(recs, target, window_labels=None, lgc="random", half_window=K, seed=SEED, udn=False,
+                    domains="sessions", evaluator="package", fit_order="sources_then_target"):
+    """End-to-end unlabelled path with alignment domains: recordings -> windows -> domains from metadata -> LGC ->
+    RCT(+UDN)+MDM with ``domain_ids``. ``evaluator="leaky_sessions"`` is the positive control in which the v0.1 call is
+    made with domains as subjects, so the other session of the target becomes a labelled source. Returns predictions,
+    representations, fitted state per fit and a data-access check computed by the harness."""
+    covs, subj, seg, widx, wid, y = featurize(recs, window_labels=window_labels)
+    dom = domains_for(subj, seg, y, domains)
+    X_lgc = apply_lgc(covs, subj, seg, widx, lgc, half_window, seed)
+    pipe = ObservedRCTMDM(udn=udn)
+    if evaluator == "package":
+        res = loso_unlabelled_target(X_lgc, subj, y, pipe, window_ids=wid, targets=[target], fit_order=fit_order,
+                                     domain_ids=dom, segment_ids=seg if domains == "sessions" else None)
+        y_hat, ids, y_seen = res.y_pred, res.window_ids, res.y_true
+    else:
+        parts = [loso_unlabelled_target(X_lgc, dom, y, pipe, window_ids=wid, targets=[d], fit_order=fit_order)
+                 for d in dict.fromkeys(dom[subj == target].tolist())]
+        y_hat, ids, y_seen = (np.concatenate([getattr(r, k) for r in parts]) for k in ("y_pred", "window_ids", "y_true"))
+    owner = dict(zip(dom.tolist(), subj.tolist()))
+    no_other_target_domain = all(
+        {d for d in set(c["domains"].tolist()) if owner[d] == target} == {c["target"]} for c in pipe.log)
+    state = {f"fit{i}.{k}": v for i, c in enumerate(pipe.log) for k, v in c["state"].items()}
+    return dict(y_hat=y_hat, window_ids=ids, y_true_seen_by_evaluator=y_seen, X_lgc=X_lgc, domains=dom,
+                state=state, y_fed=np.concatenate([c["y_fed"] for c in pipe.log]),
+                w_fed=np.concatenate([c["w_fed"] for c in pipe.log]),
+                fit_domains=np.concatenate([c["domains"] for c in pipe.log]),
+                access=dict(no_other_target_domain=no_other_target_domain))
