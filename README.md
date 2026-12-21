@@ -369,13 +369,6 @@ DEAP, valence and arousal; RCT + MDM and symmetric LGC + RCT + MDM:
 [examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py)
 (`--configs RCT+MDM LGC-sym+RCT+MDM`, `--task valence` or `arousal`).
 
-### IEEE MetroXRAINE 2026 talk
-<!-- Fixed section: target of the QR code shown in the talk. Do not rename this heading. -->
-The DEAP results of the talk are computed with
-[examples/deap_rct_mdm_unlabelled_target.py](examples/deap_rct_mdm_unlabelled_target.py): covariances per DEAP trial
-(each trial is a recorded segment), optional `lgc_symmetric` with `half_window=10`, then `RCTMDM` evaluated with
-`loso_unlabelled_target`. Figures: [CORRECTIONS.md](CORRECTIONS.md#corrected-results).
-
 ## Reproducing the evaluations
 
 The dataset examples run every row of a panel: MDM without domain adaptation (sources only, reference) and the
