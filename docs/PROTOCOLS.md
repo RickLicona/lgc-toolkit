@@ -123,8 +123,8 @@ The test suite checks this: see [REPRODUCIBILITY.md](REPRODUCIBILITY.md#tests).
 | DEAP, valence and arousal, frozen stratified split | beta (15–36 Hz) | TSA-LR; symmetric LGC K=10 + TSA-LR; random LGC K=10 seed 42 + TSA-LR |
 
 The configurations added in v0.2 (UDN; several domains per participant; random LGC with seeds 43 and 44; the
-adaptation/test evaluation; COG-BCI) are validated against their reference runs before release:
-⏳ see [VALIDATION.md](../VALIDATION.md).
+adaptation/test evaluation; COG-BCI) were validated against their reference runs:
+[VALIDATION.md](../VALIDATION.md#v02).
 
 Evidence and scope of every row: [VALIDATION.md](../VALIDATION.md).
 

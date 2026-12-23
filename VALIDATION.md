@@ -69,17 +69,39 @@ Accuracy is computed on the test windows. Random LGC uses one seed (42) here. Di
 descriptive; no significance test is reported here.
 
 ## v0.2
-⏳ To be completed before the v0.2.0 release, with hashes and scope, only from the results of the parity runs:
+**Agreement with reference predictions.** The dataset examples at commit `db15918` were compared with archived
+reference runs, matching each test window by participant and position within a block or trial, or by participant and
+epoch identifier for COG-BCI. The seven evaluations of the
+[reproduction table](README.md#reproducing-the-evaluations) were covered: Team Metrics (alpha), DEAP (valence and
+arousal) and the COG-BCI competition release. Each random seed (42, 43 and 44) was checked separately, and the
+source-only MDM baseline was included.
 
-- **Regression with UDN disabled:** the v0.1 configurations above, run with the v0.2 code (one domain per subject).
-- **New configurations:** UDN in RCT + MDM and in TSA-LR; random LGC with seeds 42, 43 and 44; the adaptation/test
-  evaluation of the examples; MDM without domain adaptation as the reference row of each panel; COG-BCI (2021
-  competition release) with one domain per session. Each compared by window identifier with its reference run.
-- **Synthetic check of the order of UDN and RCT** (test suite): in exact arithmetic the two orders give the same
-  matrices; numerically they differ by about 1e-13 with a converged AIRM mean, 3.5e-10 with the iterative mean of
-  `TLCenter` in float64 and 1e-7 with float32 covariances, in that fixture and environment. The pipelines keep the
-  reference order (RCT → UDN → MDM); no tolerance on predicted labels follows from it
-  ([docs/METHOD.md](docs/METHOD.md#rct--mdm-rctmdm)).
+Across 3 354 realisations and 2 034 088 window comparisons, all test identifiers, observed labels and predicted
+classes matched. No duplicate test identifiers were found within a realisation. The count includes repeated
+comparisons of the same windows across configurations and seeds. In 2 020 realisations, the complement of the test
+set also matched the archived adaptation or calibration identifiers. The Team Metrics adaptation references for the
+RCT and symmetric LGC variants did not store these identifiers.
+
+A separate regression check covered Team Metrics theta without UDN. Predictions also matched the original references
+for all 19 configurations listed for v0.1 above, with seed 42 for the random variants.
+
+**Fitted windows and parameters (two participants per dataset).** For Team Metrics participants 06 and 100, DEAP
+participants 01 and 02 (both tasks) and COG-BCI participants 01 and 13, a further run recorded the windows that
+entered each of the 222 fits. The sources were all other participants with their true labels; the target's
+calibration or adaptation windows were those of the protocol and of the reference, with true labels only in TSA-LR;
+no test window entered a fit; in the evaluations with an unlabelled target and no separate test part, the target
+entered only through its own domain. In the 30 TSA-LR fits with UDN, the logistic-regression coefficients and
+intercepts were identical to the reference. On the same participants and with the v0.2 code, the checks listed under
+"Also identical" in the v0.1 table and the random neighbourhoods for seeds 42, 43 and 44 were repeated and matched.
+
+**Synthetic check of the order of UDN and RCT** (test suite): in exact arithmetic the two orders give the same
+matrices; numerically they differ by about 1e-13 with a converged AIRM mean, 3.5e-10 with the iterative mean of
+`TLCenter` in float64 and 1e-7 with float32 covariances, in that fixture and environment. The pipelines keep the
+reference order (RCT → UDN → MDM); no tolerance on predicted labels follows from it
+([docs/METHOD.md](docs/METHOD.md#rct--mdm-rctmdm)).
+
+These results describe prediction agreement in the recorded environment (below). They do not establish the validity
+of the methods, equality of all fitted parameters or generalisation to other data or computing environments.
 
 ## Environment
 Python 3.9.16, NumPy 1.26.4, pandas 2.2.2, SciPy 1.13.1, PyRiemann 0.9, scikit-learn 1.4.2 (macOS arm64, OpenBLAS).
@@ -91,6 +113,11 @@ package, the comparison scripts, the references, every input file, the configura
 nothing changed during the runs. The earlier runs of the RCT + MDM and symmetric LGC + RCT + MDM configurations
 recorded the hashes of their scripts and outputs but not of the imported package or the input data: they prove the
 integrity of the outputs, not a cryptographic link to a given version of the source code or the inputs.
+
+The v0.2 comparison ran from a clean checkout of `db15918`; it recorded the hashes of the package source and the
+examples at start and at the end (unchanged), of the references and of the environment, but not of the input files
+or of the outputs. The run on two participants per dataset recorded, at start and at the end, the hashes of every
+input file, every reference read, every module imported from the checkout and every output, and nothing changed.
 
 ## Scope
 Agreement with the reference pipelines shows that this package reproduces them; it does not validate other datasets,

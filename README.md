@@ -382,13 +382,13 @@ across participants).
 
 | Dataset | Preparation | Regime | Script and command | Validation | Limitation |
 |---|---|---|---|---|---|
-| Team Metrics | 8 recorded blocks, alpha 8–13 Hz | unsupervised, all blocks | `team_metrics_rct_mdm_unlabelled_target.py --data …` | ⏳ v0.2 parity | private dataset |
-| Team Metrics | as above | unsupervised, adaptation blocks 1–6, test 7–8 | `… --evaluation adaptation-test` | ⏳ v0.2 parity | private dataset |
-| Team Metrics | as above | labelled calibration, blocks 1–6 / test 7–8 | `team_metrics_tsa_lr_calibrated.py --data …` | ⏳ v0.2 parity | private dataset |
-| DEAP | authors' preprocessed release, 15–36 Hz | unsupervised, all trials | `deap_rct_mdm_unlabelled_target.py --data … --task …` | ⏳ v0.2 parity | shared stimuli across participants |
-| DEAP | as above, frozen stratified split | unsupervised, adaptation / test trials | `… --evaluation adaptation-test` | ⏳ v0.2 parity | the split uses the target's trial labels (benchmark design) |
-| DEAP | as above, frozen stratified split | labelled calibration | `deap_tsa_lr_calibrated.py --data … --task …` | ⏳ v0.2 parity | as above |
-| COG-BCI | 2021 competition release, 8–13 Hz, 2 s epochs at 250 Hz | unsupervised, one domain per session | `cogbci_rct_mdm_unlabelled_target.py --data …` | ⏳ v0.2 parity | sensitivity analysis: 15 participants, 29 sessions; does not reproduce any other preprocessing of the raw recordings; no symmetric LGC (no continuity between epochs is assumed) |
+| Team Metrics | 8 recorded blocks, alpha 8–13 Hz | unsupervised, all blocks | `team_metrics_rct_mdm_unlabelled_target.py --data …` | [Predictions matched the reference for every test window across all 34 participants](VALIDATION.md#v02) | private dataset |
+| Team Metrics | as above | unsupervised, adaptation blocks 1–6, test 7–8 | `… --evaluation adaptation-test` | [Predictions matched the reference for every window in blocks 7–8 across all 34 participants](VALIDATION.md#v02) | private dataset |
+| Team Metrics | as above | labelled calibration, blocks 1–6 / test 7–8 | `team_metrics_tsa_lr_calibrated.py --data …` | [Predictions matched the reference for every window in blocks 7–8 across all 34 participants](VALIDATION.md#v02) | private dataset |
+| DEAP | authors' preprocessed release, 15–36 Hz | unsupervised, all trials | `deap_rct_mdm_unlabelled_target.py --data … --task …` | [Predictions matched the reference for every window in both tasks across all 32 participants](VALIDATION.md#v02) | shared stimuli across participants |
+| DEAP | as above, frozen stratified split | unsupervised, adaptation / test trials | `… --evaluation adaptation-test` | [Predictions matched the reference for every held-out window in both tasks across all 32 participants](VALIDATION.md#v02) | the split uses the target's trial labels (benchmark design) |
+| DEAP | as above, frozen stratified split | labelled calibration | `deap_tsa_lr_calibrated.py --data … --task …` | [Predictions matched the reference for every held-out window in both tasks across all 32 participants](VALIDATION.md#v02) | as above |
+| COG-BCI | 2021 competition release, 8–13 Hz, 2 s epochs at 250 Hz | unsupervised, one domain per session | `cogbci_rct_mdm_unlabelled_target.py --data …` | [Predictions matched the reference for every evaluated epoch across 15 participants and 29 sessions](VALIDATION.md#v02) | sensitivity analysis: 15 participants, 29 sessions; does not reproduce any other preprocessing of the raw recordings; no symmetric LGC (no continuity between epochs is assumed) |
 
 Inputs, options and the decisions that belong to the scientist: [examples/README.md](examples/README.md).
 
