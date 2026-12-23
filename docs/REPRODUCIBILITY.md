@@ -67,7 +67,13 @@ this environment; other platforms or library versions may change predictions nea
 PyRiemann 0.9 as published on PyPI declares `numpy>=2.0`, so a plain `pip install` resolves NumPy 2. The registered
 environment combines it with NumPy 1.26.4; pip reports that combination as a conflict, and it is only obtained by
 pinning NumPy after installing. The v0.1 test suite passed in both: NumPy 1.26.4 with scikit-learn 1.4.2, and NumPy
-2.0.2 with scikit-learn 1.4.2 and 1.6.1 (Python 3.9.16). The v0.2 suite has been run in the registered environment.
+2.0.2 with scikit-learn 1.4.2 and 1.6.1 (Python 3.9.16). The v0.2 suite passed in the registered environment and
+in clean installations from the package: Python 3.9.16 with NumPy 2.0.2 and scikit-learn 1.6.1, and Python 3.11 with
+NumPy 2.4.6, SciPy 1.17.1, pandas 3.1.2 and scikit-learn 1.7.2.
+
+scikit-learn is limited to versions below 1.8. From 1.8, `Pipeline.predict` raises `NotFittedError` when its last
+step does not expose its fitted state in the form that scikit-learn checks; the `TLClassifier` of PyRiemann 0.9 does
+not, so `RCTMDM` fails after fitting. With scikit-learn 1.6 and 1.7 the same check gives a `FutureWarning` only.
 Bit-identical parity is claimed only for the registered environment.
 
 Numerical details kept for parity: Team Metrics and COG-BCI fits of `loso_unlabelled_target` use the source subjects

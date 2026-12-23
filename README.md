@@ -175,13 +175,15 @@ python -m pytest
 | Python | ≥ 3.9 |
 | numpy | ≥ 1.26.4 |
 | scipy | ≥ 1.13.1 |
-| scikit-learn | ≥ 1.4.2 |
+| scikit-learn | ≥ 1.4.2, < 1.8 |
 | pyriemann | 0.9 |
 | threadpoolctl | ≥ 3.5.0 |
 | pandas (examples only) | ≥ 2.2.2 |
 
-Version 0.1 was tested with NumPy 1.26.4 and 2.0.2, scikit-learn 1.4.2 and 1.6.1; version 0.2 has been tested in the
-reference environment. The reference results were produced with Python
+Version 0.1 was tested with NumPy 1.26.4 and 2.0.2, scikit-learn 1.4.2 and 1.6.1; version 0.2 with Python 3.9
+(NumPy 1.26.4 and 2.0.2, scikit-learn 1.4.2 and 1.6.1) and Python 3.11 (NumPy 2.4, scikit-learn 1.7.2). From
+scikit-learn 1.8, the RCT + MDM pipeline built on PyRiemann 0.9 is reported as not fitted, hence the upper bound
+([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md#environment)). The reference results were produced with Python
 3.9.16, NumPy 1.26.4, SciPy 1.13.1, scikit-learn 1.4.2 and PyRiemann 0.9
 ([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)).
 

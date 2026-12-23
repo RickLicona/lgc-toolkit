@@ -20,6 +20,8 @@
   `--udn` and an optional `session` column.
 - **Tests.** UDN, domains, scores, example driver, and evaluation-label invariance extended to UDN and to several
   domains per subject, with new positive controls.
+- **Dependencies.** scikit-learn limited to `<1.8`: from 1.8, `Pipeline.predict` treats the `TLClassifier` step of
+  PyRiemann 0.9 as not fitted, and `RCTMDM` fails.
 - **Documentation.** README reorganised around the tool (UDN, domains, publications with the examples that run them,
   reproducing the evaluations); the corrected figures of the earlier papers moved to CORRECTIONS.md (with the filter
   settings of the Team Metrics evaluations) and the figures of additional configurations to VALIDATION.md; method,
