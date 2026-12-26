@@ -12,7 +12,7 @@ calibrated Tangent Space Alignment followed by logistic regression (TSA-LR).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23522859.svg)](https://doi.org/10.5281/zenodo.23522859)
 
-Version `0.2.0.dev0`. Distribution name `lgc-toolkit`, import name `lgctk`.
+Version `0.2.0`. Distribution name `lgc-toolkit`, import name `lgctk`.
 
 ---
 
@@ -543,7 +543,7 @@ covers all versions and resolves to the latest one; the DOI of each version is l
   title     = {lgc-toolkit: Local Geometric Consistency for cross-subject {EEG} transfer learning},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {0.2.0.dev0},
+  version   = {0.2.0},
   doi       = {10.5281/zenodo.23522859},
   url       = {https://github.com/RickLicona/lgc-toolkit}
 }

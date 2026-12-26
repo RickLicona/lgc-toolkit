@@ -19,7 +19,7 @@ authors:
     given-names: "Efecan"
   - family-names: "Brouwer"
     given-names: "Anne-Marie"
-version: "0.2.0.dev0"
+version: "0.2.0"
 doi: "10.5281/zenodo.23522859"
 license: MIT
 repository-code: "https://github.com/RickLicona/lgc-toolkit"

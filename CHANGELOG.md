@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-26)
 - **UDN.** `unit_determinant` (module `lgctk.normalisation`): unit-determinant normalisation of SPD matrices, no fitted
   state and no labels; validates real, finite, symmetric (within tolerance) and positive definite input and checks
   the output determinant (`NormalisationError`).
