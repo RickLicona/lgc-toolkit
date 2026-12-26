@@ -6,11 +6,11 @@
   the output determinant (`NormalisationError`).
 - **Pipelines.** `RCTMDM(udn=True)` (RCT -> UDN -> MDM) and `TSALR(udn=True)` (UDN -> TSA -> LR); keyword-only, off by
   default, so the v0.1 pipelines are unchanged.
-- **Evaluation.** `loso_unlabelled_target(..., domain_ids=...)`: several alignment domains per subject (e.g.
-  sessions) while the folds stay leave-one-subject-out; `check_domains` and `check_identifiers` validate the
-  identifiers in their original types before any conversion. Scores gain per-class support, correct predictions and
-  recall; `LOSOResult` gains `mean_balanced_accuracy`, `domain_ids` and `per_domain`. `CalibratedLOSOResult` keeps
-  its v0.1 positional order.
+- **Evaluation.** `loso_unlabelled_target(..., domain_ids=...)`: several alignment domains per subject (e.g. sessions)
+  while the folds stay leave-one-subject-out; `check_domains` and `check_identifiers` validate the identifiers in their
+  original types before any conversion. Scores gain per-class support, correctly classified windows and recall;
+  `LOSOResult` gains `mean_balanced_accuracy`, `domain_ids` and `per_domain`. `CalibratedLOSOResult` keeps its v0.1
+  positional order.
 - **Examples.** Renamed after dataset, pipeline and regime (`team_metrics_rct_mdm_unlabelled_target.py`,
   `team_metrics_tsa_lr_calibrated.py`, `deap_tsa_lr_calibrated.py`); new `deap_rct_mdm_unlabelled_target.py` and
   `cogbci_rct_mdm_unlabelled_target.py` (COG-BCI 2021 competition release, one domain per session). Each runs a whole
@@ -20,6 +20,8 @@
   `--udn` and an optional `session` column.
 - **Tests.** UDN, domains, scores, example driver, and evaluation-label invariance extended to UDN and to several
   domains per subject, with new positive controls.
+- **Reference environment.** `requirements-reference.txt` lists the exact versions of the reference environment,
+  installed without dependency resolution (README, Installation).
 - **Dependencies.** scikit-learn limited to `<1.8`: from 1.8, `Pipeline.predict` treats the `TLClassifier` step of
   PyRiemann 0.9 as not fitted, and `RCTMDM` fails.
 - **Documentation.** README reorganised around the tool (UDN, domains, publications with the examples that run them,

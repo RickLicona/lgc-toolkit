@@ -105,14 +105,23 @@ Notation, used consistently throughout the diagram:
 
 ## Methods
 
-| Method | Components | Target data used for fitting | Evaluator |
-|---|---|---|---|
-| RCT + MDM | `RCTMDM` | covariances without labels (unsupervised re-centring) | `loso_unlabelled_target` |
-| LGC + RCT + MDM | `lgc_symmetric` or `lgc_random`, then `RCTMDM` | covariances without labels (unsupervised re-centring) | `loso_unlabelled_target` |
-| [LGC +] RCT + UDN + MDM | [LGC, then] `RCTMDM(udn=True)` | covariances without labels (unsupervised re-centring) | `loso_unlabelled_target` |
-| TSA-LR | `TSALR` | calibration windows with labels; test windows only predicted | `loso_calibrated` |
-| LGC + TSA-LR | `lgc_symmetric` or `lgc_random`, then `TSALR` | calibration windows with labels; test windows only predicted | `loso_calibrated` |
-| [LGC +] UDN + TSA-LR | [LGC, then] `TSALR(udn=True)` | calibration windows with labels; test windows only predicted | `loso_calibrated` |
+<table>
+<thead>
+<tr><th>Method</th><th>Components</th><th>Target data used for fitting</th><th>Evaluator</th></tr>
+</thead>
+<tbody>
+<tr><td>RCT + MDM</td><td><code>RCTMDM</code></td>
+<td rowspan="3">covariances without labels (unsupervised re-centring)</td>
+<td rowspan="3"><code>loso_unlabelled_target</code></td></tr>
+<tr><td>LGC + RCT + MDM</td><td><code>lgc_symmetric</code> or <code>lgc_random</code>, then <code>RCTMDM</code></td></tr>
+<tr><td>[LGC +] RCT + UDN + MDM</td><td>[LGC, then] <code>RCTMDM(udn=True)</code></td></tr>
+<tr><td>TSA-LR</td><td><code>TSALR</code></td>
+<td rowspan="3">calibration windows with labels; test windows only classified</td>
+<td rowspan="3"><code>loso_calibrated</code></td></tr>
+<tr><td>LGC + TSA-LR</td><td><code>lgc_symmetric</code> or <code>lgc_random</code>, then <code>TSALR</code></td></tr>
+<tr><td>[LGC +] UDN + TSA-LR</td><td>[LGC, then] <code>TSALR(udn=True)</code></td></tr>
+</tbody>
+</table>
 
 - **LGC.** For window $i$ with covariance $C_i$, $\bar C_i$ is the Riemannian (affine-invariant) mean of the
   covariances in its neighbourhood. The symmetric neighbourhood holds up to $K$ windows on each side of $i$, clipped at
@@ -136,13 +145,13 @@ Details and formulas: [docs/METHOD.md](docs/METHOD.md).
 Cross-subject transfer within one dataset, leave-one-subject-out.
 
 - **Target without labels** (`loso_unlabelled_target`): the target's covariances, without labels, enter the
-  unsupervised re-centring; every target window is predicted. With `domain_ids` (e.g. participant x session), each
-  domain of the target is re-centred and predicted on its own, and its other domains never enter that fit.
+  unsupervised re-centring; every target window is classified. With `domain_ids` (e.g. participant x session), each
+  domain of the target is re-centred and classified on its own, and its other domains never enter that fit.
 - **Labelled target calibration** (`loso_calibrated`): a partition assigns each recorded segment of the target to
   `"calibration"` or `"test"`. Calibration windows (with labels) and source windows enter every fitted stage; test
-  windows are only predicted.
+  windows are only classified.
 
-In both, the predictive function never receives the evaluation labels: only the evaluator holds them. Segment
+In both, the classification pipeline never receives the evaluation labels: only the evaluator holds them. Segment
 identifiers must come from acquisition metadata (recorded block or trial), never from labels. The partition is the
 scientist's benchmark design and is validated before any fit. The examples also show a third evaluation, an
 unlabelled target with separate adaptation and test parts. See [docs/PROTOCOLS.md](docs/PROTOCOLS.md).
@@ -159,14 +168,27 @@ Development version from GitHub:
 pip install git+https://github.com/RickLicona/lgc-toolkit
 ```
 
-To run the tests and the worked examples, clone the repository:
+### Reference environment (recommended for the examples)
+
+To run the tests and the worked examples with exactly the package versions that produced the validated results,
+clone the repository and install the pinned list
+[requirements-reference.txt](requirements-reference.txt) in a new Python 3.9 environment (the reference uses
+3.9.16; with conda, `conda create -n lgctk python=3.9.16`):
 
 ```bash
 git clone https://github.com/RickLicona/lgc-toolkit
 cd lgc-toolkit
-pip install ".[test]" pandas
+python3.9 -m venv .venv
+source .venv/bin/activate                  # Windows: .venv\Scripts\activate
+pip install --no-deps -r requirements-reference.txt
+pip install --no-deps .
+pip install pytest
 python -m pytest
 ```
+
+`--no-deps` is required: PyRiemann 0.9 as published on PyPI declares `numpy>=2.0`, while the reference environment
+uses NumPy 1.26.4, so pip cannot resolve the list by itself. `pip check` then reports that declared conflict; it is
+expected. To use current versions within the supported ranges instead, `pip install ".[test]" pandas` in the clone.
 
 ### Dependencies
 
@@ -272,7 +294,7 @@ band must lie below the Nyquist frequency.
 ### 3. Route 1: target without labels
 
 Leave-one-subject-out: each participant in turn is the target and the others are the sources. The target's
-covariances, without labels, take part in the re-centring; all its windows are predicted and scored. The target is
+covariances, without labels, take part in the re-centring; all its windows are classified and scored. The target is
 therefore not held out from every fitted stage.
 
 ```python
@@ -378,19 +400,47 @@ Dataset example (DEAP, valence and arousal; RCT + MDM and symmetric LGC + RCT + 
 
 The dataset examples run every row of a panel: MDM without domain adaptation (sources only, reference) and the
 domain-adaptation pipeline without LGC, with symmetric LGC and with random LGC (seeds 42, 43, 44), each without and
-with UDN. They write predictions per window, scores per run and a summary of balanced accuracy, accuracy and recall
-per class (seeds averaged within each session, sessions within each participant; mean and sample standard deviation
-across participants).
+with UDN. They write the predicted class of every window, scores per run and a summary of balanced accuracy,
+accuracy and recall per class (seeds averaged within each session, sessions within each participant; mean and sample
+standard deviation across participants). Cells shared by several rows apply to all of them.
 
-| Dataset | Preparation | Regime | Script and command | Validation | Limitation |
-|---|---|---|---|---|---|
-| Team Metrics | 8 recorded blocks, alpha 8–13 Hz | unsupervised, all blocks | `team_metrics_rct_mdm_unlabelled_target.py --data …` | [Predictions matched the reference for every test window across all 34 participants](VALIDATION.md#v02) | private dataset |
-| Team Metrics | as above | unsupervised, adaptation blocks 1–6, test 7–8 | `… --evaluation adaptation-test` | [Predictions matched the reference for every window in blocks 7–8 across all 34 participants](VALIDATION.md#v02) | private dataset |
-| Team Metrics | as above | labelled calibration, blocks 1–6 / test 7–8 | `team_metrics_tsa_lr_calibrated.py --data …` | [Predictions matched the reference for every window in blocks 7–8 across all 34 participants](VALIDATION.md#v02) | private dataset |
-| DEAP | authors' preprocessed release, 15–36 Hz | unsupervised, all trials | `deap_rct_mdm_unlabelled_target.py --data … --task …` | [Predictions matched the reference for every window in both tasks across all 32 participants](VALIDATION.md#v02) | shared stimuli across participants |
-| DEAP | as above, frozen stratified split | unsupervised, adaptation / test trials | `… --evaluation adaptation-test` | [Predictions matched the reference for every held-out window in both tasks across all 32 participants](VALIDATION.md#v02) | the split uses the target's trial labels (benchmark design) |
-| DEAP | as above, frozen stratified split | labelled calibration | `deap_tsa_lr_calibrated.py --data … --task …` | [Predictions matched the reference for every held-out window in both tasks across all 32 participants](VALIDATION.md#v02) | as above |
-| COG-BCI | 2021 competition release, 8–13 Hz, 2 s epochs at 250 Hz | unsupervised, one domain per session | `cogbci_rct_mdm_unlabelled_target.py --data …` | [Predictions matched the reference for every evaluated epoch across 15 participants and 29 sessions](VALIDATION.md#v02) | sensitivity analysis: 15 participants, 29 sessions; does not reproduce any other preprocessing of the raw recordings; no symmetric LGC (no continuity between epochs is assumed) |
+<table>
+<thead>
+<tr><th>Dataset</th><th>Preparation</th><th>Regime</th><th>Script and command</th><th>Validation</th><th>Limitation</th></tr>
+</thead>
+<tbody>
+<tr><td rowspan="3">Team Metrics</td>
+<td rowspan="3">8 recorded blocks, alpha 8–13 Hz</td>
+<td>unsupervised, all blocks</td>
+<td><code>team_metrics_rct_mdm_unlabelled_target.py --data …</code></td>
+<td><a href="VALIDATION.md#v02">Predicted classes matched the reference for every test window across all 34 participants</a></td>
+<td rowspan="3">private dataset</td></tr>
+<tr><td>unsupervised, adaptation blocks 1–6, test 7–8</td>
+<td><code>team_metrics_rct_mdm_unlabelled_target.py --data … --evaluation adaptation-test</code></td>
+<td rowspan="2"><a href="VALIDATION.md#v02">Predicted classes matched the reference for every window in blocks 7–8 across all 34 participants</a></td></tr>
+<tr><td>labelled calibration, blocks 1–6 / test 7–8</td>
+<td><code>team_metrics_tsa_lr_calibrated.py --data …</code></td></tr>
+<tr><td rowspan="3">DEAP</td>
+<td rowspan="3">authors' preprocessed release, 15–36 Hz</td>
+<td>unsupervised, all trials</td>
+<td><code>deap_rct_mdm_unlabelled_target.py --data … --task …</code></td>
+<td><a href="VALIDATION.md#v02">Predicted classes matched the reference for every window in both tasks across all 32 participants</a></td>
+<td>shared stimuli across participants</td></tr>
+<tr><td>unsupervised, adaptation / test trials (frozen stratified split)</td>
+<td><code>deap_rct_mdm_unlabelled_target.py --data … --task … --evaluation adaptation-test</code></td>
+<td rowspan="2"><a href="VALIDATION.md#v02">Predicted classes matched the reference for every held-out window in both tasks across all 32 participants</a></td>
+<td rowspan="2">the split uses the target's trial labels (benchmark design)</td></tr>
+<tr><td>labelled calibration (frozen stratified split)</td>
+<td><code>deap_tsa_lr_calibrated.py --data … --task …</code></td></tr>
+<tr><td>COG-BCI</td>
+<td>2021 competition release, 8–13 Hz, 2 s epochs at 250 Hz</td>
+<td>unsupervised, one domain per session</td>
+<td><code>cogbci_rct_mdm_unlabelled_target.py --data …</code></td>
+<td><a href="VALIDATION.md#v02">Predicted classes matched the reference for every evaluated epoch across 15 participants and 29 sessions</a></td>
+<td>sensitivity analysis: 15 participants, 29 sessions; does not reproduce any other preprocessing of the raw
+recordings; no symmetric LGC (no continuity between epochs is assumed)</td></tr>
+</tbody>
+</table>
 
 Inputs, options and the decisions that belong to the scientist: [examples/README.md](examples/README.md).
 
@@ -399,7 +449,7 @@ Inputs, options and the decisions that belong to the scientist: [examples/README
 - The method is deterministic given the data, except random LGC (seed per call) and TSA-LR (fit seed, default 42),
   whose randomness is controlled and documented. UDN is deterministic.
 - Exact per-window agreement with the reference results is claimed only in the registered environment (Python
-  3.9.16, NumPy 1.26.4, PyRiemann 0.9, scikit-learn 1.4.2); other versions may change predictions near decision
+  3.9.16, NumPy 1.26.4, PyRiemann 0.9, scikit-learn 1.4.2); other versions may change predicted classes near decision
   boundaries.
 - Team Metrics is a private dataset and is not redistributed; DEAP and COG-BCI are available from their authors and
   are not redistributed either.
@@ -449,6 +499,7 @@ lgc-toolkit/
 │   └── REPRODUCIBILITY.md             # Environment, seeds, tests and data
 ├── CORRECTIONS.md                     # Results obtained with the earlier implementation, lgc-rct
 ├── VALIDATION.md                      # Validated configurations and their evidence
+├── requirements-reference.txt         # Exact package versions of the reference environment
 ├── CHANGELOG.md
 ├── CITATION.cff
 └── pyproject.toml

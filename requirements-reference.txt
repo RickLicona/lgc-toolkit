@@ -1,0 +1,34 @@
+# Reference environment of lgc-toolkit: the package versions with which the validated results were produced
+# (Python 3.9.16, macOS arm64). See docs/REPRODUCIBILITY.md#environment.
+#
+# PyRiemann 0.9 as published on PyPI declares numpy>=2.0, while this environment uses NumPy 1.26.4, so pip cannot
+# resolve the list and it must be installed without dependency resolution, from a new Python 3.9 environment:
+#
+#   python3.9 -m venv .venv && source .venv/bin/activate
+#   pip install --no-deps -r requirements-reference.txt
+#   pip install --no-deps .
+#   pip install pytest
+#
+# `pip check` then reports the declared NumPy conflict of PyRiemann; it is expected.
+
+numpy==1.26.4
+scipy==1.13.1
+scikit-learn==1.4.2
+pyriemann==0.9
+threadpoolctl==3.5.0
+joblib==1.2.0
+pandas==2.2.2
+python-dateutil==2.8.2
+pytz==2022.7
+tzdata==2025.2
+six==1.15.0
+matplotlib==3.9.4
+contourpy==1.0.5
+cycler==0.11.0
+fonttools==4.25.0
+kiwisolver==1.4.4
+packaging==26.0
+pillow==10.4.0
+pyparsing==3.0.9
+importlib-resources==5.2.0
+zipp==3.11.0

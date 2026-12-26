@@ -40,7 +40,7 @@ Other papers are not covered by this table.
 ## Corrected results
 Mean accuracy (%) ± standard deviation across subjects, leave-one-subject-out, every subject as target, target without
 labels (`loso_unlabelled_target`, `RCTMDM`, UDN disabled). Windows of 4 s with a 2 s step at 128 Hz, Ledoit-Wolf
-covariances, LGC K = 10. Highest mean per column in bold. lgc-toolkit v0.1 reproduces the predictions behind every
+covariances, LGC K = 10. Highest mean per column in bold. lgc-toolkit v0.1 reproduces the predicted classes behind every
 figure window by window in the registered environment; the regression with v0.2 is recorded in
 [VALIDATION.md](VALIDATION.md#v02).
 
@@ -74,6 +74,6 @@ Two further differences concern the band-pass filter. They are independent of L1
 
 ## How the corrected pipelines are protected
 - MDM (which honours sample weights) replaces FgMDM; segments come from recording/trial metadata only.
-- Label firewall by construction in this package: evaluation labels never reach the predictive functions
+- Label firewall by construction in this package: evaluation labels never reach the classification pipelines
   ([docs/PROTOCOLS.md](docs/PROTOCOLS.md#label-firewall)).
 - Evaluation-label invariance tests with positive controls ([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md#tests)).

@@ -74,7 +74,7 @@ a window is assigned to the class of the nearest $\mu_k$ in the affine-invariant
 [LGC] ──► RCT: every domain re-centred to its own Riemannian mean    (TLCenter; target covariances without labels)
       ──► [UDN: N(Ĉ_i), sources and target]                         (udn=True; no fitted state)
       ──► MDM fitted on the source subjects                         (log-Euclidean mean, Riemannian distance)
-      ──► predict every target window ──► scoring by the evaluator only
+      ──► classify every target window ──► scoring by the evaluator only
 ```
 With UDN, the class means of MDM are log-Euclidean means of unit-determinant matrices and therefore also have unit
 determinant.
@@ -82,7 +82,7 @@ determinant.
 **Order of UDN and RCT.** In exact arithmetic, unit-determinant normalisation before or after Riemannian re-centring
 gives the same matrices when the AIRM centre is recomputed from the same data and weights. Finite-precision
 calculations and iterative stopping can produce different numerical results. The RCT pipeline therefore preserves the
-reference order, RCT → UDN → MDM. This identity does not permit approximate agreement of predicted labels in the
+reference order, RCT → UDN → MDM. This identity does not permit approximate agreement of predicted classes in the
 parity checks. (In the synthetic check of the test suite, the two orders differ by about $10^{-13}$ with a converged
 mean, about $10^{-10}$ with the iterative mean of `TLCenter` in float64, and about $10^{-7}$ with float32
 covariances; these magnitudes describe that fixture, not general bounds.)
@@ -95,10 +95,10 @@ covariances; these magnitudes describe that fixture, not general bounds.)
       ──► rotation of the sources towards the target                 (TLRotate; uses the class means of the
                                                                        labelled target calibration)
       ──► logistic regression on sources + target calibration        (all domains weight 1; lbfgs, max_iter 1000)
-      ──► predict the target test windows ──► scoring by the evaluator only
+      ──► classify the target test windows ──► scoring by the evaluator only
 ```
 Every fitted stage receives the sources and the target calibration windows only; the test covariances are used only
-in prediction (with UDN they are normalised matrix by matrix, which is not a fit). TSA is not invariant to the scale
+in classification (with UDN they are normalised matrix by matrix, which is not a fit). TSA is not invariant to the scale
 removed by UDN, so UDN can only precede it. The TSA paper (Bleuzé et al., 2022) uses an SVM; this implementation uses
 logistic regression and is called TSA-LR.
 

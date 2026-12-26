@@ -29,25 +29,35 @@ leave-one-subject-out; the domain only says which windows are re-centred togethe
 - The calibrated evaluator keeps one domain per participant in this release.
 
 ## Target without labels (`RCTMDM` + `loso_unlabelled_target`)
-| Stage | Source subjects | Target subject |
-|---|---|---|
-| Segmentation, covariances, LGC | signals + recorded segment IDs | signals + recorded segment IDs |
-| Re-centring (RCT, unsupervised) | covariances | covariances of each target domain (no labels) |
-| UDN (optional, `udn=True`) | re-centred covariances, one by one | re-centred covariances, one by one (not a fit) |
-| Classifier fit (MDM) | covariances + labels | **not used for fitting** (label firewall) |
-| Prediction | — | all target windows |
-| Scoring | — | target labels, seen **only** by the evaluator |
+<table>
+<thead>
+<tr><th>Stage</th><th>Source subjects</th><th>Target subject</th></tr>
+</thead>
+<tbody>
+<tr><td>Segmentation, covariances, LGC</td><td colspan="2">signals + recorded segment IDs</td></tr>
+<tr><td>Re-centring (RCT, unsupervised)</td><td>covariances</td><td>covariances of each target domain (no labels)</td></tr>
+<tr><td>UDN (optional, <code>udn=True</code>)</td><td>re-centred covariances, one by one</td><td>re-centred covariances, one by one (not a fit)</td></tr>
+<tr><td>Classifier fit (MDM)</td><td>covariances + labels</td><td><strong>not used for fitting</strong> (label firewall)</td></tr>
+<tr><td>Classification</td><td>—</td><td>all target windows</td></tr>
+<tr><td>Scoring</td><td>—</td><td>target labels, seen <strong>only</strong> by the evaluator</td></tr>
+</tbody>
+</table>
 
 ## Labelled target calibration (`TSALR` + `loso_calibrated`)
-| Stage | Source subjects | Target calibration windows | Target test windows |
-|---|---|---|---|
-| Segmentation, covariances, LGC | whole subject | calibration part only | test part only (offline: uses test covariances of the same segment; not a fit) |
-| UDN (optional, `udn=True`) | covariances, one by one | covariances, one by one | covariances, one by one (not a fit) |
-| Tangent space, centring, scaling | covariances | covariances | **not used** |
-| Rotation (supervised) | covariances + labels | covariances + labels | **not used** |
-| Classifier fit (logistic regression) | covariances + labels | covariances + labels | **not used** |
-| Prediction | — | — | every test window |
-| Scoring | — | — | test labels, seen **only** by the evaluator |
+<table>
+<thead>
+<tr><th>Stage</th><th>Source subjects</th><th>Target calibration windows</th><th>Target test windows</th></tr>
+</thead>
+<tbody>
+<tr><td>Segmentation, covariances, LGC</td><td>whole subject</td><td>calibration part only</td><td>test part only (offline: uses test covariances of the same segment; not a fit)</td></tr>
+<tr><td>UDN (optional, <code>udn=True</code>)</td><td colspan="2">covariances, one by one</td><td>covariances, one by one (not a fit)</td></tr>
+<tr><td>Tangent space, centring, scaling</td><td colspan="2">covariances</td><td rowspan="3"><strong>not used</strong></td></tr>
+<tr><td>Rotation (supervised)</td><td colspan="2">covariances + labels</td></tr>
+<tr><td>Classifier fit (logistic regression)</td><td colspan="2">covariances + labels</td></tr>
+<tr><td>Classification</td><td>—</td><td>—</td><td>every test window</td></tr>
+<tr><td>Scoring</td><td>—</td><td>—</td><td>test labels, seen <strong>only</strong> by the evaluator</td></tr>
+</tbody>
+</table>
 
 ### The partition is the user's decision
 `partition` gives `"calibration"` or `"test"` for every window. It is part of the benchmark design, chosen by the
@@ -64,14 +74,14 @@ Recommended practice, shown in the examples:
   test).
 - **A stratified partition is a benchmark construction.** Stratifying by class (e.g. DEAP: a quarter of each class's
   trials to test) uses the per-trial labels of the target, test trials included. It is done once, outside the
-  predictive function, and then **frozen**: it is never recomputed, e.g. when an invariance test injects fake labels.
-  Its seed is a separate parameter from the LGC seed and the TSA fit seed.
+  classification pipeline, and then **frozen**: it is never recomputed, e.g. when an invariance test injects fake
+  labels. Its seed is a separate parameter from the LGC seed and the TSA fit seed.
 - **Transform the target's parts separately.** Apply LGC to the target's calibration windows and to its test windows
   in two separate calls and pass the result as `target_covs`, so that no neighbourhood mixes calibration with test
   (sources: LGC over the whole subject). With symmetric LGC both give the same matrices; with random LGC they do not
   (see [REPRODUCIBILITY.md](REPRODUCIBILITY.md)).
 
-The predictive function's guards use calibration and source labels only (every source and the calibration must have
+The classification pipeline's guards use calibration and source labels only (every source and the calibration must have
 the same class set); test labels never accept, exclude or configure a fold.
 
 ## Target without labels, separate adaptation and test parts (examples)
@@ -87,12 +97,12 @@ API.
 | Re-centring (RCT, unsupervised) | covariances | covariances (no labels) | **not used** (re-centred with the adaptation centre) |
 | UDN (optional) | covariances, one by one | covariances, one by one | covariances, one by one (not a fit) |
 | Classifier fit (MDM) | covariances + labels | weight 0, placeholder label | **not used** |
-| Prediction | — | — | every test window |
+| Classification | — | — | every test window |
 | Scoring | — | — | test labels, seen **only** by the evaluator |
 
 ## Label firewall
-The evaluation labels are not passed to the predictive functions at all; the design does not rely on sample or domain
-weights to hide them.
+The evaluation labels are not passed to the classification pipelines at all; the design does not rely on sample or
+domain weights to hide them.
 - `lgc_symmetric`, `lgc_random` and `unit_determinant` have no labels argument.
 - `RCTMDM.fit_predict` receives the labels of the source windows only. Target windows get a constant placeholder with
   domain weight 0, created inside the pipeline; MDM honours the weights. FgMDM, whose discriminant step ignores the

@@ -33,17 +33,17 @@ The suite (`tests/`, synthetic data only, about five minutes) covers:
   identifiers that are missing, empty or merged by a conversion to text).
 - **Domains.** Several sessions per participant: per-domain fits equal to an independent loop, and no other session
   of the target in any fit.
-- **Scores.** Accuracy, balanced accuracy and per-class support, correct predictions and recall against manual counts
-  and scikit-learn; a class without support gives NaN, never 0.
+- **Scores.** Accuracy, balanced accuracy and per-class support, correctly classified windows and recall against manual
+  counts and scikit-learn; a class without support gives NaN, never 0.
 - **Label firewall.** Each pipeline and evaluator receives only the data its protocol allows; in the calibrated
   protocol, the rows reaching every fitted stage are recorded and no test window may reach a fit.
-- **Evaluation-label invariance.** For RCT + MDM and TSA-LR, with and without symmetric or random LGC and UDN, and
-  with one or several domains per participant (RCT + MDM), the target's
-  evaluation labels are replaced by fake labels at the source (inversion, constants, random per segment and per
-  window) and the whole path is re-run: predictions, LGC representations and fitted state must not change. Positive
-  controls with a known dependence on the labels (an FgMDM fit with weight-0 target labels, segment boundaries
-  inferred from labels, test windows added to the calibration, domains built from the labels, another session of the
-  target among the sources) must be detected, so that a pass is informative.
+- **Evaluation-label invariance.** For RCT + MDM and TSA-LR, with and without symmetric or random LGC and UDN, and with
+  one or several domains per participant (RCT + MDM), the target's evaluation labels are replaced by fake labels at the
+  source (inversion, constants, random per segment and per window) and the whole path is re-run: predicted classes, LGC
+  representations and fitted state must not change. Positive controls with a known dependence on the labels (an FgMDM
+  fit with weight-0 target labels, segment boundaries inferred from labels, test windows added to the calibration,
+  domains built from the labels, another session of the target among the sources) must be detected, so that a pass is
+  informative.
 - **Examples.** The Team Metrics feature extraction and the CSV quick start (window counts, partitions constant per
   segment, acquisition order taken from the file, no fallback to an unstratified split, input checks, sessions); the
   panel driver (rows equal to direct package calls, the MDM reference fitted on sources only, the adaptation/test
@@ -60,16 +60,20 @@ reference pipelines that produced the results; the comparison scripts read those
 part of this repository.
 
 ## Environment
-Reference environment for the exact per-window parity checks: Python 3.9.16, NumPy 1.26.4, pandas 2.2.2,
-PyRiemann 0.9, scikit-learn 1.4.2 (SciPy 1.13.1, macOS arm64, OpenBLAS). Bit-identical predictions are only claimed in
-this environment; other platforms or library versions may change predictions near decision boundaries.
+Reference environment for the exact per-window parity checks: Python 3.9.16, NumPy 1.26.4, pandas 2.2.2, PyRiemann 0.9,
+scikit-learn 1.4.2 (SciPy 1.13.1, macOS arm64, OpenBLAS). Bit-identical predicted classes are only claimed in this
+environment; other platforms or library versions may change predicted classes near decision boundaries.
 
 PyRiemann 0.9 as published on PyPI declares `numpy>=2.0`, so a plain `pip install` resolves NumPy 2. The registered
 environment combines it with NumPy 1.26.4; pip reports that combination as a conflict, and it is only obtained by
-pinning NumPy after installing. The v0.1 test suite passed in both: NumPy 1.26.4 with scikit-learn 1.4.2, and NumPy
+installing the exact list [requirements-reference.txt](../requirements-reference.txt) without dependency resolution
+([README](../README.md#reference-environment-recommended-for-the-examples)). The v0.1 test suite passed in both: NumPy 1.26.4 with scikit-learn 1.4.2, and NumPy
 2.0.2 with scikit-learn 1.4.2 and 1.6.1 (Python 3.9.16). The v0.2 suite passed in the registered environment and
 in clean installations from the package: Python 3.9.16 with NumPy 2.0.2 and scikit-learn 1.6.1, and Python 3.11 with
 NumPy 2.4.6, SciPy 1.17.1, pandas 3.1.2 and scikit-learn 1.7.2.
+A new Python 3.9.16 environment installed from `requirements-reference.txt` passed the suite and reproduced, on
+real data, the predicted classes of the COG-BCI comparison for two participants (16 realisations, 7 152 epochs,
+0 differences).
 
 scikit-learn is limited to versions below 1.8. From 1.8, `Pipeline.predict` raises `NotFittedError` when its last
 step does not expose its fitted state in the form that scikit-learn checks; the `TLClassifier` of PyRiemann 0.9 does
@@ -91,9 +95,9 @@ the reference runs ([METHOD.md](METHOD.md#rct--mdm-rctmdm)).
   block (file) with a seed derived from (person, session, block, seed) by SHA-256.
 - **TSA-LR.** `TLRotate` fits a one-component PCA without `random_state`, and scikit-learn may use its randomised
   solver, which draws from the legacy global NumPy RNG. `TSALR` seeds that RNG with `fit_seed` (default 42) during the
-  fit, restores the previous state afterwards and, by default, limits BLAS to one thread during fit and predict
-  (`blas_threads=1`). Do not run `TSALR` fits concurrently in threads of one process: they share the global RNG. The
-  validated parity runs also set `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and
+  fit, restores the previous state afterwards and, by default, limits BLAS to one thread during fitting and
+  classification (`blas_threads=1`). Do not run `TSALR` fits concurrently in threads of one process: they share the
+  global RNG. The validated parity runs also set `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and
   `VECLIB_MAXIMUM_THREADS` to 1 before importing NumPy, as the reference producers did.
 - **Partitions.** A seeded partition (e.g. stratified by class) is built once and frozen; its seed is separate from
   the LGC seed and the TSA fit seed.

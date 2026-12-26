@@ -7,13 +7,17 @@ COG-BCI are not redistributed (download them from their authors).
 
 Requirements: the package plus pandas and a clone of this repository, which contains the examples (the wheel on
 PyPI holds the package only; the examples and tests are in the repository and the source distribution). Install the
-package from the same clone (`pip install . pandas`) so that examples and package are the same version. Run from the repository root, e.g.
+package from the same clone, so that examples and package are the same version, preferably in the reference
+environment, with the exact versions that produced the validated results
+([README, Installation](../README.md#reference-environment-recommended-for-the-examples)):
+`pip install --no-deps -r requirements-reference.txt` and then `pip install --no-deps .` in a new Python 3.9
+environment. Run from the repository root, e.g.
 `python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128`.
 
 | Example | Pipeline | Data access | What you decide |
 |---|---|---|---|
 | `csv_quickstart.py` | LGC symmetric, then RCT + [UDN] + MDM or [UDN] + TSA-LR | target without labels (one domain per session if a `session` column is given), or labelled calibration with a held-out test | channels, real fs, windows, K, calibration/test design |
-| `team_metrics_rct_mdm_unlabelled_target.py` | [LGC] + RCT + [UDN] + MDM | target covariances without labels; all windows predicted, or adaptation blocks 1–6 (no labels) and test blocks 7–8 | band, K, LGC kind and seeds, evaluation |
+| `team_metrics_rct_mdm_unlabelled_target.py` | [LGC] + RCT + [UDN] + MDM | target covariances without labels; all windows classified, or adaptation blocks 1–6 (no labels) and test blocks 7–8 | band, K, LGC kind and seeds, evaluation |
 | `team_metrics_tsa_lr_calibrated.py` | [LGC] + [UDN] + TSA-LR | target blocks 1–6 calibrate (labels used), 7–8 test (no labels) | which recorded blocks calibrate |
 | `deap_rct_mdm_unlabelled_target.py` | [LGC] + RCT + [UDN] + MDM | target covariances without labels; all trials, or adaptation / test trials of the stratified split | task, K, LGC kind and seeds, evaluation |
 | `deap_tsa_lr_calibrated.py` | [LGC] + [UDN] + TSA-LR | per-trial stratified calibration/test split of each target | the split rule and its seed |
@@ -29,10 +33,10 @@ it offers no symmetric LGC (see its input format below).
 
 With `--out DIR`:
 
-- `predictions.csv.gz`: configuration, seed, target, domain, window ID, true and predicted label, one row per scored
+- `predictions.csv.gz`: configuration, seed, target, domain, window ID, true and predicted class, one row per scored
   window;
 - `scores_per_realisation.csv`: per configuration, seed, target and domain: accuracy, balanced accuracy, macro F1 and,
-  per class, support, correct predictions and recall;
+  per class, support, correctly classified windows and recall;
 - `scores_per_subject.csv` and `summary.csv`: metrics averaged over seeds within each domain (session), then over the
   domains of each participant; per configuration, mean and sample standard deviation (ddof = 1) across participants.
   A NaN is never skipped.
@@ -97,7 +101,7 @@ preprocessing and pass covariances to the core functions. Parameters you can cha
 | `--seeds` | 42 43 44 | seeds of random LGC, one run each |
 | `--evaluation` | all windows / all trials | unlabelled examples: `adaptation-test` learns the target centre from an adaptation part |
 | `--target-lgc-scope` | Team Metrics `subject`; DEAP `partition` | random LGC of the target over the whole subject or per part (the scope of each reference run) |
-| `--out` | none | folder for predictions, scores and summary |
+| `--out` | none | folder for predicted classes, scores and summary |
 
 K is counted in windows: with a 2 s step, symmetric K = 10 spans ±20 s; for random LGC, K only sets how many
 neighbours are drawn ([docs/METHOD.md](../docs/METHOD.md#symmetric-neighbourhood-lgc_symmetric)). Other values do
@@ -112,7 +116,7 @@ not inherit the reported figures.
 3. **Calibration/test or adaptation/test partition.** Assigned per segment, built **once, before evaluation** and
    then frozen. In Team Metrics it comes from metadata (block numbers). In DEAP the example stratifies by class: it
    uses the per-trial labels of the target, test trials included, as a declared benchmark construction, outside the
-   predictive function, which never receives test labels. The split seed (`--split-seed`) is separate from the LGC
+   classification pipeline, which never receives test labels. The split seed (`--split-seed`) is separate from the LGC
    seeds and from the TSA fit seed. In the adaptation/test evaluation, the adaptation labels are replaced by a
    constant placeholder before the evaluator: no real label of that part reaches the pipeline.
 4. **LGC scope.** Sources: LGC over the whole subject. Target: either the same whole-subject LGC or LGC applied
