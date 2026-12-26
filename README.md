@@ -218,6 +218,7 @@ recording in the expected format (2 channels, 128 Hz, 3 subjects, 8 trials of 30
 ```bash
 python examples/csv_quickstart.py --make-synthetic eeg_dataset.csv
 python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128
+python examples/csv_quickstart.py --data eeg_dataset.csv --channels Fp1 Fp2 --fs 128 --udn   # the same, with UDN
 ```
 
 ### 1. The input file
@@ -240,6 +241,7 @@ One row per **sample** (not per window), in temporal order:
 - `Fp1`, `Fp2`: example channels; use any channels, in the same order and with the same meaning for every subject.
 - Amplitudes in consistent units across subjects and channels (check your export; nothing is converted).
 - One real, common sampling rate. Declaring `fs = 128` does not resample a 256 Hz file.
+- `session` (optional): only if a participant was recorded in several sessions; see step 3.
 
 Segments come from acquisition metadata: never build them from label changes. The constant label per segment is a
 condition of this example, not a definition of an LGC segment. If your file uses other column names, pandas can
@@ -298,9 +300,28 @@ covariances, without labels, take part in the re-centring; all its windows are c
 therefore not held out from every fitted stage.
 
 ```python
-result = loso_unlabelled_target(X, meta["subject"].to_numpy(), meta["label"].to_numpy(), RCTMDM(),
+pipeline = RCTMDM()                     # RCT -> MDM
+# pipeline = RCTMDM(udn=True)           # optional: RCT -> UDN -> MDM (uncomment this line to add UDN)
+
+result = loso_unlabelled_target(X, meta["subject"].to_numpy(), meta["label"].to_numpy(), pipeline,
                                 window_ids=window_ids)
 print(f"Mean accuracy: {result.mean_accuracy:.1%}")
+```
+
+**Adding UDN.** UDN divides each re-centred covariance by $\det(C)^{1/n}$: it removes the overall scale of the
+matrix and keeps its shape (eigenvectors and ratios between eigenvalues). It fits nothing and uses no labels. To add
+it, uncomment the second line: the pipeline then runs RCT → UDN → MDM, and everything else stays the same.
+
+**Several sessions per participant.** If your file has a `session` column, carry it into `meta` in step 2 (as is
+done with `label`) and pass one domain per participant and session. Each session is then re-centred on its own,
+while the folds stay leave-one-subject-out: a target's other sessions are never its sources. Segment identifiers
+must still be unique within each participant (step 1). This applies to this route only.
+
+```python
+domains = (meta["subject"].astype(str) + "|" + meta["session"].astype(str)).to_numpy()
+result = loso_unlabelled_target(X, meta["subject"].to_numpy(), meta["label"].to_numpy(), pipeline,
+                                window_ids=window_ids, domain_ids=domains)        # with or without UDN
+print(pd.DataFrame(result.per_domain)[["target", "domain", "accuracy"]])  # one row per participant and session
 ```
 
 ### 4. Route 2: labelled calibration and held-out test
@@ -354,21 +375,25 @@ design A.
 **Same call for both designs:**
 
 ```python
-result = loso_calibrated(X, meta["subject"].to_numpy(), meta["label"].to_numpy(), partition, TSALR(),
+pipeline = TSALR()                      # TSA -> LR
+# pipeline = TSALR(udn=True)            # optional: UDN -> TSA -> LR (uncomment this line to add UDN)
+
+result = loso_calibrated(X, meta["subject"].to_numpy(), meta["label"].to_numpy(), partition, pipeline,
                          segment_ids=meta["segment"].to_numpy(), window_index=meta["position"].to_numpy(),
                          window_ids=window_ids)
 print(f"Mean test accuracy: {result.mean_accuracy:.1%}")
 ```
+
+**Adding UDN.** Uncomment the second line, as in route 1. Here UDN precedes the alignment, which is not invariant to
+the scale that UDN removes: the pipeline runs UDN → TSA → LR. Calibration and test windows are normalised one by
+one, so the test still enters no fit.
 
 Symmetric LGC was applied to whole segments; since the partition never splits a segment, this equals applying it to
 the calibration and test parts separately. Random LGC (`lgc_random(..., seed=42)`) draws differently over the whole
 subject and over each part: choose the scope and, for separate parts, pass the target's representation as
 `target_covs` ([examples/team_metrics_tsa_lr_calibrated.py](examples/team_metrics_tsa_lr_calibrated.py),
 `--target-lgc-scope`). Neighbourhoods never cross a segment with either scope.
-Both pipelines accept `udn=True` (`RCTMDM(udn=True)`, `TSALR(udn=True)`). With several sessions per participant,
-pass `domain_ids` (e.g. participant x session) to `loso_unlabelled_target`: folds stay leave-one-subject-out and each
-session is re-centred on its own. Worked examples on Team Metrics, DEAP and COG-BCI (data not included):
-[examples/](examples/README.md).
+Worked examples on Team Metrics, DEAP and COG-BCI (data not included): [examples/](examples/README.md).
 
 ## Publications
 
